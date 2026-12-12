@@ -8,10 +8,11 @@ import {
   reviewLabel,
   severityRank,
 } from "./format.js";
+import { decisionChip, hasDecision, openResolutionModal, suggestionChip } from "./resolution.js";
+import { markEventReviewed } from "./review.js";
 import { openSummaryModal, summaryButtonLabel } from "./summary.js";
 import { state, subscribe, notify, syncHash } from "./store.js";
 import { destLine as shipDest, statusLabel as stLabel } from "./format.js";
-import { toast } from "./ui.js";
 import { openEventMap } from "./event-map.js";
 
 function filteredEvents() {
@@ -108,6 +109,9 @@ function renderDetail() {
         <td>${ship ? escapeHtml(formatEtaUtc(ship.eta)) : "—"}</td>
         <td><span class="dist-bar" style="--w:${pct}%"></span>${dist.toFixed(1)} km</td>
         <td><span class="chip chip-muted">${escapeHtml(reasonLong(link.match_reason))}</span></td>
+        <td>${detail ? suggestionChip(detail, link.shipment_id) : "—"}</td>
+        <td>${detail ? decisionChip(detail, link.shipment_id) : "—"}</td>
+        <td><button type="button" class="btn ${hasDecision(detail, link.shipment_id) ? "secondary" : "primary"} tiny" data-resolve="${escapeHtml(link.shipment_id)}">${hasDecision(detail, link.shipment_id) ? "Cambiar" : "Resolver"}</button></td>
       </tr>`;
     })
     .join("");
@@ -122,8 +126,7 @@ function renderDetail() {
       <span class="pill pill-${ev.severity}">${escapeHtml(ev.severity)}</span></div>
       <div class="detail-actions">
         <button type="button" id="ev-map-btn" class="btn secondary">Ver mapa</button>
-        <button type="button" id="ev-summary-btn" class="btn secondary" ${canSummary ? "" : "disabled"}>${summaryLabel}</button>
-        <button type="button" id="ev-review-btn" class="btn primary" ${ev.review_status === "reviewed" ? "disabled" : ""}>Marcar revisada</button>
+        <button type="button" id="ev-summary-btn" class="btn secondary" ${canSummary ? "" : "disabled"}>${summaryLabel}</button>        <button type="button" id="ev-review-btn" class="btn primary" ${ev.review_status === "reviewed" ? "disabled" : ""}>Marcar revisada</button>
       </div>
     </header>
     <dl class="meta-grid">
@@ -138,16 +141,24 @@ function renderDetail() {
     ${
       links.length
         ? `<div class="table-wrap table-tall"><table>
-      <thead><tr><th>Orden</th><th>Cliente</th><th>Destino</th><th>Estado</th><th>ETA</th><th>Distancia</th><th>Motivo</th></tr></thead>
+      <thead><tr><th>Orden</th><th>Cliente</th><th>Destino</th><th>Estado</th><th>ETA</th><th>Distancia</th><th>Motivo</th><th>Sugerencia IA</th><th>Decisión</th><th><span class="sr-only">Resolver</span></th></tr></thead>
       <tbody>${rowsHtml}</tbody></table></div>`
         : '<p class="empty-state">Ninguna orden afectada: nada dentro del radio de la regla.</p>'
     }
     ${!canSummary ? '<p class="muted tiny">Resumen IA deshabilitado: sin enlaces.</p>' : ""}`;
 
   host.querySelectorAll("[data-shipment]").forEach((tr) => {
-    tr.addEventListener("click", () => {
+    tr.addEventListener("click", (event) => {
+      if (event.target instanceof HTMLElement && event.target.closest("[data-resolve]")) return;
       const sid = tr.getAttribute("data-shipment");
       if (sid) document.dispatchEvent(new CustomEvent("rr:open-order", { detail: { shipmentId: sid } }));
+    });
+  });
+  host.querySelectorAll("[data-resolve]").forEach((btn) => {
+    btn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const sid = btn.getAttribute("data-resolve");
+      if (sid && btn instanceof HTMLElement) openResolutionModal({ eventId: id, shipmentId: sid, opener: btn });
     });
   });
 
@@ -169,17 +180,11 @@ function renderDetail() {
 
 async function markReviewed(eventId) {
   try {
-    await api(`/events/${encodeURIComponent(eventId)}/review`, { method: "POST", body: "{}" });
-    const row = state.events.find((e) => e.event_id === eventId);
-    if (row) row.review_status = "reviewed";
-    const det = state.eventDetails.get(eventId);
-    if (det?.event) det.event.review_status = "reviewed";
-    toast("Evento marcado como revisado.");
+    await markEventReviewed(eventId);
     renderList();
     renderDetail();
-    notify();
   } catch {
-    toast("No se pudo marcar como revisada.");
+    /* toast in review.js */
   }
 }
 

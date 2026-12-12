@@ -1,6 +1,7 @@
 import { api, cfg, fetchEventDetailsBatched } from "./api.js";
 import { mountEvents, selectEventPublic } from "./events.js";
 import { mountOrders } from "./orders.js";
+import { initResolutionModal } from "./resolution.js";
 import { initSummaryModal } from "./summary.js";
 import {
   applyKpiFilter,
@@ -163,6 +164,7 @@ async function init() {
     return;
   }
   initSummaryModal();
+  initResolutionModal();
   mountOrders();
   mountEvents();
   subscribe(() => {

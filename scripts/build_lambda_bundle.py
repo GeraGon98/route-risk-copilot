@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -14,7 +15,18 @@ _COPY_DIRS = ("app", "data")
 _COPY_FILES = ("ingest-live.json", "ingest.json", "pyproject.toml")
 
 
+def _purge_bytecode(root: Path) -> None:
+    for dirpath, dirnames, filenames in os.walk(root, topdown=False):
+        for name in filenames:
+            if name.endswith(".pyc"):
+                (Path(dirpath) / name).unlink(missing_ok=True)
+        for name in dirnames:
+            if name == "__pycache__":
+                shutil.rmtree(Path(dirpath) / name, ignore_errors=True)
+
+
 def main() -> int:
+    os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
     _OUT.mkdir(parents=True, exist_ok=True)
 
     for name in _COPY_DIRS:
@@ -52,6 +64,7 @@ def main() -> int:
         "botocore>=1.35",
     ]
     subprocess.run(cmd, check=True, cwd=_ROOT)
+    _purge_bytecode(_OUT)
     print(f"lambda bundle ready: {_OUT}")
     return 0
 

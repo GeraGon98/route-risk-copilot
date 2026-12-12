@@ -74,6 +74,98 @@ def _point_near(lat: float, lon: float, rng: random.Random, *, max_km: float = 3
     )
 
 
+_ROUTE_NOTE_MARITIME = "maritime_demo"
+
+
+def _maritime_waypoint(lat: float, lon: float, rng: random.Random, *, max_km: float = 14.0) -> dict[str, float]:
+    """Waypoint on the alert geometry (often offshore) for rule matching."""
+    return _point_near(lat, lon, rng, max_km=max_km)
+
+
+def _route_for_event_anchor(
+    anchor: dict[str, Any],
+    rng: random.Random,
+) -> tuple[dict[str, float], dict[str, float], list[dict[str, float]], str | None]:
+    """Land origin/destination with optional offshore waypoints (demo maritime lanes)."""
+    lat = float(anchor["latitude"])
+    lon = float(anchor["longitude"])
+    place = str(anchor.get("place") or "")
+    event_id = str(anchor.get("event_id") or "")
+    wp = [_maritime_waypoint(lat, lon, rng)]
+
+    def corridor(
+        o_lat: float,
+        o_lon: float,
+        d_lat: float,
+        d_lon: float,
+        *,
+        extra: list[dict[str, float]] | None = None,
+        note: str | None = _ROUTE_NOTE_MARITIME,
+    ) -> tuple[dict[str, float], dict[str, float], list[dict[str, float]], str | None]:
+        mid = list(extra or []) + wp
+        return _point(o_lat, o_lon), _point(d_lat, d_lon), mid, note
+
+    if event_id == "usgs#aka2026yltogv" or "Minto" in place:
+        return corridor(
+            64.564,
+            -149.094,
+            64.838,
+            -147.716,
+            extra=[_point(65.0, -148.5)],
+            note=None,
+        )
+    if "Mexico" in place or "Luque" in place:
+        return corridor(16.853, -99.909, 17.073, -96.726)
+    if "Reykjanes" in place or ("Ridge" in place and 55 < lat < 62):
+        return corridor(64.146, -21.943, 63.985, -22.606)
+    if "Japan" in place or "Tomioka" in place:
+        return corridor(38.268, 141.022, 37.494, 141.007)
+    if "Bukid" in place:
+        return corridor(7.073, 125.612, 8.482, 124.647)
+    if "Azerbaijan" in place or "Bank" in place:
+        return corridor(40.366, 49.835, 39.761, 48.851)
+    if "Shikotan" in place or ("Russia" in place and lat > 40):
+        return corridor(43.116, 131.886, 46.349, 142.781)
+    if "Mozambique" in place:
+        return corridor(-11.667, 43.243, -12.974, 40.517)
+    if "Timor" in place or "Lospalos" in place:
+        return corridor(-8.556, 125.579, -8.521, 126.976)
+    if "Macquarie" in place:
+        return corridor(-42.882, 147.328, -43.605, 146.861)
+    if "Vanuatu" in place:
+        return corridor(-17.741, 168.315, -18.141, 168.422)
+    if "Tonga" in place or "Houma" in place:
+        return corridor(-18.012, -173.785, -21.134, -175.202)
+    if "Adak" in place:
+        return corridor(57.79, -152.407, 61.218, -149.9)
+    if "Indonesia" in place or "Tobelo" in place or "Cilacap" in place:
+        return corridor(-0.793, 127.385, 1.133, 127.823)
+    if "Philippines" in place or "Sarangani" in place:
+        return corridor(7.073, 125.612, 6.503, 124.844)
+    if "Alaska" in place:
+        return corridor(61.218, -149.9, 64.837, -147.711)
+    if "India" in place:
+        return corridor(26.144, 91.736, 27.084, 93.605)
+
+    hub_a = rng.choice(_LAND_HUBS)
+    hub_b = rng.choice(_LAND_HUBS)
+    return _point(hub_a[1], hub_a[2]), _point(hub_b[1], hub_b[2]), wp, _ROUTE_NOTE_MARITIME
+
+
+_LAND_HUBS: tuple[tuple[str, float, float], ...] = (
+    ("Seattle", 47.606, -122.332),
+    ("Chicago", 41.878, -87.63),
+    ("Houston", 29.76, -95.37),
+    ("São Paulo", -23.55, -46.633),
+    ("Mumbai", 19.076, 72.877),
+    ("Sydney", -33.868, 151.21),
+    ("Johannesburg", -26.204, 28.047),
+    ("Frankfurt", 50.11, 8.682),
+    ("Fairbanks", 64.837, -147.711),
+    ("Reykjavik", 64.146, -21.943),
+)
+
+
 def _city_region_from_place(place: str | None) -> tuple[str, str]:
     if not place:
         return "Demoville", "XX"
@@ -149,16 +241,7 @@ def generate_shipments(seed: int = 42, *, total: int = DEFAULT_DEMO_SHIPMENT_COU
         raise ValueError("total must be at least 25 (fixed demo rows)")
     rng = random.Random(seed)
     base = MINTO_OBSERVED_AT
-    remote = [
-        ("Seattle", 47.606, -122.332),
-        ("Chicago", 41.878, -87.63),
-        ("Houston", 29.76, -95.37),
-        ("São Paulo", -23.55, -46.633),
-        ("Mumbai", 19.076, 72.877),
-        ("Sydney", -33.868, 151.21),
-        ("Johannesburg", -26.204, 28.047),
-        ("Frankfurt", 50.11, 8.682),
-    ]
+    remote = list(_LAND_HUBS)
     event_anchors = _load_event_anchors()
     anchor_assign_start = 26
     anchor_assign_end = anchor_assign_start + len(event_anchors) - 1
@@ -232,10 +315,7 @@ def generate_shipments(seed: int = 42, *, total: int = DEFAULT_DEMO_SHIPMENT_COU
                 "eta_hours": rng.choice([8, 18, 24, 36, 40, 20, 15]),
                 "origin": _point(jitter_lat, jitter_lon),
                 "destination": _point(dest_lat + rng.uniform(-0.2, 0.2), dest_lon + rng.uniform(-0.2, 0.2)),
-                "route_points": [
-                    _point(jitter_lat + rng.uniform(-0.1, 0.1), jitter_lon + rng.uniform(-0.1, 0.1))
-                    for _ in range(rng.randint(0, 2))
-                ],
+                "route_points": [],
                 "corridor": False,
             }
         )
@@ -243,17 +323,17 @@ def generate_shipments(seed: int = 42, *, total: int = DEFAULT_DEMO_SHIPMENT_COU
     for anchor_idx, anchor in enumerate(event_anchors, start=anchor_assign_start):
         if anchor_idx > total:
             break
-        epicenter = _point_near(float(anchor["latitude"]), float(anchor["longitude"]), rng, max_km=28.0)
-        dest = _point_near(float(anchor["latitude"]), float(anchor["longitude"]), rng, max_km=45.0)
+        origin, destination, route_points, route_note = _route_for_event_anchor(anchor, rng)
         specs.append(
             {
                 "shipment_id": f"SHP-{1000 + anchor_idx}",
                 "status": rng.choice(["in_transit", "scheduled", "in_transit"]),
                 "eta_hours": rng.randint(6, 36),
                 "event_anchor": anchor,
-                "origin": epicenter,
-                "destination": dest,
-                "route_points": [_point_near(float(anchor["latitude"]), float(anchor["longitude"]), rng, max_km=18.0)],
+                "origin": origin,
+                "destination": destination,
+                "route_points": route_points,
+                "route_note": route_note,
                 "corridor": False,
             }
         )
@@ -276,10 +356,7 @@ def generate_shipments(seed: int = 42, *, total: int = DEFAULT_DEMO_SHIPMENT_COU
                     dest_lat + rng.uniform(-0.3, 0.3),
                     dest_lon + rng.uniform(-0.3, 0.3),
                 ),
-                "route_points": [
-                    _point(jitter_lat + rng.uniform(-0.12, 0.12), jitter_lon + rng.uniform(-0.12, 0.12))
-                    for _ in range(rng.randint(0, 2))
-                ],
+                "route_points": [],
                 "corridor": False,
             }
         )
@@ -299,20 +376,21 @@ def generate_shipments(seed: int = 42, *, total: int = DEFAULT_DEMO_SHIPMENT_COU
         else:
             city, region = "Demoville", "XX"
         delivery = _delivery(rng, city, region)
-        shipments.append(
-            {
-                "shipment_id": spec["shipment_id"],
-                "status": spec["status"],
-                "eta": _iso(eta),
-                "origin": spec["origin"],
-                "destination": spec["destination"],
-                "route_points": spec["route_points"],
-                "order": _order(rng, order_idx),
-                "customer_id": delivery["customer_id"],
-                "customer_name": delivery["customer_name"],
-                "delivery_address": delivery["delivery_address"],
-            }
-        )
+        row: dict[str, Any] = {
+            "shipment_id": spec["shipment_id"],
+            "status": spec["status"],
+            "eta": _iso(eta),
+            "origin": spec["origin"],
+            "destination": spec["destination"],
+            "route_points": spec["route_points"],
+            "order": _order(rng, order_idx),
+            "customer_id": delivery["customer_id"],
+            "customer_name": delivery["customer_name"],
+            "delivery_address": delivery["delivery_address"],
+        }
+        if spec.get("route_note"):
+            row["route_note"] = spec["route_note"]
+        shipments.append(row)
 
     shipments.sort(key=lambda item: item["shipment_id"])
     return shipments

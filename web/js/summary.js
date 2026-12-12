@@ -1,7 +1,8 @@
 import { api } from "./api.js";
 import { escapeHtml, eventTitle, reasonLong } from "./format.js";
+import { markEventReviewed } from "./review.js";
 import { state, notify } from "./store.js";
-import { markOpener, toast } from "./ui.js";
+import { markOpener } from "./ui.js";
 
 /** @type {HTMLDialogElement | null} */
 let dialog = null;
@@ -114,19 +115,10 @@ function renderSummary(summary, cacheHit) {
 async function markReviewedFromModal() {
   if (!openEventId) return;
   try {
-    await api(`/events/${encodeURIComponent(openEventId)}/review`, {
-      method: "POST",
-      body: "{}",
-    });
-    const row = state.events.find((e) => e.event_id === openEventId);
-    if (row) row.review_status = "reviewed";
-    const det = state.eventDetails.get(openEventId);
-    if (det?.event) det.event.review_status = "reviewed";
-    toast("Evento marcado como revisado.");
-    notify();
-    dialog?.close();
+    const result = await markEventReviewed(openEventId);
+    if (result) dialog?.close();
   } catch {
-    toast("No se pudo marcar como revisada.");
+    /* toast in review.js */
   }
 }
 

@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="event-map.css" />
     <script src="config.js" defer></script>
-    <script type="module" src="js/main.js?v=20261212"></script>
+    <script type="module" src="js/main.js?v=20261212c"></script>
   </head>
   <body>
     <header class="topbar">
@@ -132,6 +132,26 @@
         </div>
       </section>
     </main>
+
+    <dialog id="resolution-dialog" class="modal resolution-modal">
+      <div id="resolution-dialog-body" class="modal-body"></div>
+      <p id="resolution-dialog-trace" class="trace muted tiny"></p>
+      <div class="modal-footer">
+        <button type="button" id="resolution-close" class="btn secondary">Cerrar</button>
+      </div>
+    </dialog>
+
+    <dialog id="confirm-dialog" class="modal confirm-modal" aria-labelledby="confirm-title">
+      <div class="modal-body">
+        <h2 id="confirm-title" class="confirm-title"></h2>
+        <p id="confirm-message"></p>
+        <ul id="confirm-details" class="confirm-details hidden"></ul>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="confirm-cancel" class="btn secondary">Cancelar</button>
+        <button type="button" id="confirm-ok" class="btn primary">Confirmar</button>
+      </div>
+    </dialog>
 
     <dialog id="summary-dialog" class="modal">
       <div id="summary-dialog-body" class="modal-body"></div>

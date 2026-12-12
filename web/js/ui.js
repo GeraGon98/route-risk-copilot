@@ -52,6 +52,55 @@ export function trapDialogFocus(dialog) {
   });
 }
 
+/**
+ * Promise-based replacement for window.confirm using #confirm-dialog.
+ * @param {{ title: string, message: string, details?: string[], confirmLabel?: string, cancelLabel?: string }} opts
+ * @returns {Promise<boolean>}
+ */
+export function confirmDialog({ title, message, details = [], confirmLabel = "Confirmar", cancelLabel = "Cancelar" }) {
+  const dialog = /** @type {HTMLDialogElement | null} */ (document.getElementById("confirm-dialog"));
+  const titleEl = document.getElementById("confirm-title");
+  const msgEl = document.getElementById("confirm-message");
+  const listEl = document.getElementById("confirm-details");
+  const okBtn = document.getElementById("confirm-ok");
+  const cancelBtn = document.getElementById("confirm-cancel");
+  if (!dialog || !titleEl || !msgEl || !listEl || !okBtn || !cancelBtn) {
+    return Promise.resolve(window.confirm(message));
+  }
+  titleEl.textContent = title;
+  msgEl.textContent = message;
+  listEl.replaceChildren(
+    ...details.map((d) => {
+      const li = document.createElement("li");
+      li.textContent = d;
+      return li;
+    }),
+  );
+  listEl.classList.toggle("hidden", details.length === 0);
+  okBtn.textContent = confirmLabel;
+  cancelBtn.textContent = cancelLabel;
+
+  return new Promise((resolve) => {
+    let result = false;
+    const onOk = () => {
+      result = true;
+      dialog.close();
+    };
+    const onCancel = () => dialog.close();
+    const onClose = () => {
+      okBtn.removeEventListener("click", onOk);
+      cancelBtn.removeEventListener("click", onCancel);
+      dialog.removeEventListener("close", onClose);
+      resolve(result);
+    };
+    okBtn.addEventListener("click", onOk);
+    cancelBtn.addEventListener("click", onCancel);
+    dialog.addEventListener("close", onClose);
+    dialog.showModal();
+    cancelBtn.focus();
+  });
+}
+
 /** @param {HTMLElement} btn */
 export function markOpener(btn) {
   const id = `f-${Math.random().toString(36).slice(2)}`;

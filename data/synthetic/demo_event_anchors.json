@@ -1,6 +1,14 @@
 {
-  "source": "dynamodb_snapshot_no_fixture",
+  "source": "dynamodb_snapshot_with_minto_fixture",
   "events": [
+    {
+      "event_id": "usgs#aka2026yltogv",
+      "latitude": 65.228,
+      "longitude": -149.4,
+      "observed_at": "2026-12-11T05:00:44.616000+00:00",
+      "magnitude": 5.2,
+      "place": "8 km NNW of Minto, Alaska"
+    },
     {
       "event_id": "usgs#us7000u5lg",
       "latitude": 51.6345,

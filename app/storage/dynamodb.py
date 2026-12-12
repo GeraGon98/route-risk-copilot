@@ -45,6 +45,14 @@ class SummaryRaceError(Exception):
     """Reservation lost while saving summary."""
 
 
+class ResolutionInProgressError(Exception):
+    """Another request holds the resolution reservation."""
+
+
+class ResolutionRaceError(Exception):
+    """Reservation lost while saving resolution."""
+
+
 class TransactionTooLargeError(ValueError):
     """Event + links exceed TransactWrite limit."""
 
@@ -104,6 +112,18 @@ def summary_sk(rule_version: str) -> str:
 
 def summary_reserve_sk(rule_version: str) -> str:
     return f"SUMMARY#{rule_version}#RESERVE"
+
+
+def resolution_sk(rule_version: str) -> str:
+    return f"RESOLUTION_SUGGEST#{rule_version}"
+
+
+def resolution_reserve_sk(rule_version: str) -> str:
+    return f"RESOLUTION_SUGGEST#{rule_version}#RESERVE"
+
+
+def decision_sk(shipment_id: str) -> str:
+    return f"DECISION#{shipment_id}"
 
 
 def bedrock_quota_sk(day: datetime) -> str:
@@ -176,22 +196,23 @@ class RouteRiskStore:
         shipment_id = shipment.get("shipment_id")
         if not isinstance(shipment_id, str):
             raise TypeError("shipment_id must be a string")
-        return prepare_value(
-            {
-                "PK": PK_SHIPMENT,
-                "SK": shipment_id,
-                "shipment_id": shipment_id,
-                "status": shipment["status"],
-                "origin": shipment["origin"],
-                "destination": shipment["destination"],
-                "eta": shipment["eta"],
-                "route_points": shipment.get("route_points", []),
-                "order": shipment.get("order"),
-                "customer_id": shipment.get("customer_id"),
-                "customer_name": shipment.get("customer_name"),
-                "delivery_address": shipment.get("delivery_address"),
-            }
-        )
+        item: dict[str, Any] = {
+            "PK": PK_SHIPMENT,
+            "SK": shipment_id,
+            "shipment_id": shipment_id,
+            "status": shipment["status"],
+            "origin": shipment["origin"],
+            "destination": shipment["destination"],
+            "eta": shipment["eta"],
+            "route_points": shipment.get("route_points", []),
+            "order": shipment.get("order"),
+            "customer_id": shipment.get("customer_id"),
+            "customer_name": shipment.get("customer_name"),
+            "delivery_address": shipment.get("delivery_address"),
+        }
+        if shipment.get("route_note"):
+            item["route_note"] = shipment["route_note"]
+        return prepare_value(item)
 
     def put_shipment(self, shipment: dict[str, Any]) -> None:
         try:
@@ -450,6 +471,8 @@ class RouteRiskStore:
         meta: dict[str, Any] | None = None
         links: list[dict[str, Any]] = []
         summaries_by_sk: dict[str, dict[str, Any]] = {}
+        resolutions_by_sk: dict[str, dict[str, Any]] = {}
+        decisions: list[dict[str, Any]] = []
 
         for raw in response.get("Items", []):
             if _is_expired(raw, now):
@@ -461,19 +484,48 @@ class RouteRiskStore:
                 links.append(hydrate_item(raw))
             elif isinstance(sk, str) and sk.startswith("SUMMARY#") and "#RESERVE" not in sk:
                 summaries_by_sk[sk] = hydrate_item(raw)
+            elif isinstance(sk, str) and sk.startswith("RESOLUTION_SUGGEST#") and "#RESERVE" not in sk:
+                resolutions_by_sk[sk] = hydrate_item(raw)
+            elif isinstance(sk, str) and sk.startswith("DECISION#"):
+                decisions.append(hydrate_item(raw))
 
         if meta is None:
             raise EventNotFoundError(event_id)
 
         links.sort(key=lambda row: row["shipment_id"])
-        payload: dict[str, Any] = {"event": meta, "links": links}
+        decisions.sort(key=lambda row: str(row.get("shipment_id", "")))
+        payload: dict[str, Any] = {"event": meta, "links": links, "decisions": decisions}
         rule_versions = {str(row.get("rule_version", "")) for row in links}
         rule_versions.discard("")
         if len(rule_versions) == 1:
-            sk = summary_sk(next(iter(rule_versions)))
+            rule_version = next(iter(rule_versions))
+            sk = summary_sk(rule_version)
             candidate = summaries_by_sk.get(sk)
             if candidate and candidate.get("status") == "complete":
                 payload["summary"] = candidate
+            from app.resolution.batch import select_links_for_resolution
+            from app.resolution.fingerprint import compute_resolution_fingerprint
+
+            res_sk = resolution_sk(rule_version)
+            res_candidate = resolutions_by_sk.get(res_sk)
+            if res_candidate and res_candidate.get("status") == "complete":
+                batch_links, truncated = select_links_for_resolution(links)
+                current_fp = compute_resolution_fingerprint(
+                    rule_version=rule_version,
+                    severity=str(meta["severity"]),
+                    links=batch_links,
+                )
+                stored_fp = res_candidate.get("fingerprint")
+                stale = stored_fp != current_fp
+                payload["resolutions"] = {
+                    **res_candidate,
+                    "stale": stale,
+                    "truncated": truncated,
+                }
+            else:
+                payload["resolutions"] = None
+        else:
+            payload["resolutions"] = None
         return payload
 
     def delete_event(self, event_id: str) -> int:
@@ -553,6 +605,7 @@ class RouteRiskStore:
                 continue
             try:
                 self._table.delete_item(Key={"PK": pk, "SK": link_sk(shipment_id)})
+                self._table.delete_item(Key={"PK": pk, "SK": decision_sk(shipment_id)})
             except ClientError as exc:
                 raise StorageError(str(exc)) from exc
 
@@ -789,3 +842,234 @@ class RouteRiskStore:
                 raise SummaryRaceError(event_id) from exc
             raise StorageError(str(exc)) from exc
         return hydrate_item(item)
+
+    def get_completed_resolution(self, event_id: str, rule_version: str) -> dict[str, Any] | None:
+        response = self._table.get_item(
+            Key={"PK": event_pk(event_id), "SK": resolution_sk(rule_version)},
+            ConsistentRead=True,
+        )
+        item = response.get("Item")
+        if not item:
+            return None
+        hydrated = hydrate_item(item)
+        if hydrated.get("status") != "complete":
+            return None
+        if _is_expired(item, datetime.now(UTC)):
+            return None
+        return hydrated
+
+    def try_acquire_resolution_reservation(
+        self,
+        event_id: str,
+        rule_version: str,
+        holder_id: str,
+    ) -> bool:
+        now = datetime.now(UTC)
+        expires = now + timedelta(seconds=_reservation_seconds())
+        pk = event_pk(event_id)
+        reserve_sk = resolution_reserve_sk(rule_version)
+
+        reserve_item: dict[str, Any] = prepare_value(
+            {
+                "PK": pk,
+                "SK": reserve_sk,
+                "holder_id": holder_id,
+                "expires_at": expires.isoformat(),
+                "ttl": int(expires.timestamp()) + 60,
+            }
+        )
+        try:
+            self._table.put_item(
+                Item=reserve_item,
+                ConditionExpression="attribute_not_exists(SK)",
+            )
+            return True
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise StorageError(str(exc)) from exc
+
+        response = self._table.get_item(Key={"PK": pk, "SK": reserve_sk}, ConsistentRead=True)
+        current = response.get("Item")
+        if not current:
+            return False
+        hydrated = hydrate_item(current)
+        exp_raw = hydrated.get("expires_at")
+        if isinstance(exp_raw, str):
+            try:
+                exp_dt = datetime.fromisoformat(exp_raw)
+            except ValueError:
+                exp_dt = now - timedelta(seconds=1)
+        else:
+            exp_dt = now - timedelta(seconds=1)
+        if exp_dt > now:
+            return hydrated.get("holder_id") == holder_id
+
+        try:
+            self._table.delete_item(
+                Key={"PK": pk, "SK": reserve_sk},
+                ConditionExpression="expires_at < :now",
+                ExpressionAttributeValues={":now": now.isoformat()},
+            )
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise StorageError(str(exc)) from exc
+            return False
+
+        try:
+            self._table.put_item(
+                Item=reserve_item,
+                ConditionExpression="attribute_not_exists(SK)",
+            )
+            return True
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise StorageError(str(exc)) from exc
+
+    def release_resolution_reservation(
+        self,
+        event_id: str,
+        rule_version: str,
+        holder_id: str,
+    ) -> None:
+        try:
+            self._table.delete_item(
+                Key={"PK": event_pk(event_id), "SK": resolution_reserve_sk(rule_version)},
+                ConditionExpression="holder_id = :holder",
+                ExpressionAttributeValues={":holder": holder_id},
+            )
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return
+            raise StorageError(str(exc)) from exc
+
+    def save_completed_resolution(
+        self,
+        event_id: str,
+        rule_version: str,
+        *,
+        resolution_fields: dict[str, Any],
+        fingerprint: str,
+        model_id: str,
+        prompt_version: str,
+        latency_ms: int,
+        input_tokens: int,
+        output_tokens: int,
+        created_at: datetime,
+        holder_id: str,
+    ) -> dict[str, Any]:
+        pk = event_pk(event_id)
+        now_iso = created_at.astimezone(UTC).isoformat()
+        item: dict[str, Any] = {
+            "PK": pk,
+            "SK": resolution_sk(rule_version),
+            "status": "complete",
+            "rule_version": rule_version,
+            "fingerprint": fingerprint,
+            "model_id": model_id,
+            "prompt_version": prompt_version,
+            "latency_ms": latency_ms,
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "created_at": now_iso,
+            "ttl": _ttl_epoch(created_at),
+            **resolution_fields,
+        }
+        transact = [
+            {
+                "Put": {
+                    "TableName": self.table_name,
+                    "Item": to_dynamo_item(item),
+                }
+            },
+            {
+                "Delete": {
+                    "TableName": self.table_name,
+                    "Key": {
+                        "PK": {"S": pk},
+                        "SK": {"S": resolution_reserve_sk(rule_version)},
+                    },
+                    "ConditionExpression": "holder_id = :holder",
+                    "ExpressionAttributeValues": {":holder": {"S": holder_id}},
+                },
+            },
+        ]
+        try:
+            self._client.transact_write_items(TransactItems=transact)
+        except ClientError as exc:
+            code = exc.response["Error"]["Code"]
+            if code == "TransactionCanceledException":
+                existing = self.get_completed_resolution(event_id, rule_version)
+                if existing is not None:
+                    return existing
+                raise ResolutionRaceError(event_id) from exc
+            raise StorageError(str(exc)) from exc
+        return hydrate_item(item)
+
+    def save_decision(
+        self,
+        event_id: str,
+        *,
+        shipment_id: str,
+        chosen_action: str,
+        suggested_action: str | None,
+        operator_note: str | None,
+        status: Literal["decided", "auto_no_action"] = "decided",
+        decided_at: datetime | None = None,
+    ) -> dict[str, Any]:
+        at = decided_at or datetime.now(UTC)
+        pk = event_pk(event_id)
+        item: dict[str, Any] = {
+            "PK": pk,
+            "SK": decision_sk(shipment_id),
+            "event_id": event_id,
+            "shipment_id": shipment_id,
+            "chosen_action": chosen_action,
+            "suggested_action": suggested_action,
+            "status": status,
+            "operator_note": operator_note,
+            "decided_at": at.astimezone(UTC).isoformat(),
+            "ttl": _ttl_epoch(at),
+        }
+        self._table.put_item(Item=prepare_value(item))
+        return hydrate_item(item)
+
+    def pending_decision_shipment_ids(
+        self,
+        event_id: str,
+        links: list[dict[str, Any]],
+    ) -> list[str]:
+        detail = self.get_event_detail(event_id)
+        decided = {
+            str(row["shipment_id"])
+            for row in (detail.get("decisions") or [])
+            if row.get("shipment_id")
+        }
+        pending: list[str] = []
+        for link in links:
+            sid = str(link.get("shipment_id", ""))
+            if sid and sid not in decided:
+                pending.append(sid)
+        pending.sort()
+        return pending
+
+    def auto_no_action_for_pending(
+        self,
+        event_id: str,
+        shipment_ids: list[str],
+        *,
+        suggested_by_id: dict[str, str | None] | None = None,
+    ) -> int:
+        suggested_by_id = suggested_by_id or {}
+        written = 0
+        for shipment_id in shipment_ids:
+            self.save_decision(
+                event_id,
+                shipment_id=shipment_id,
+                chosen_action="no_action",
+                suggested_action=suggested_by_id.get(shipment_id),
+                operator_note=None,
+                status="auto_no_action",
+            )
+            written += 1
+        return written

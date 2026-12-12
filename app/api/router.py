@@ -12,9 +12,16 @@ from app.api.ingest import ingest_error_response, run_ingest
 from app.ingestion.usgs import UsgsParseError
 from app.ingestion.usgs_fetch import UsgsFetchError
 from app.matching.config import RULE_VERSION
+from app.resolution.prompt import ALLOWED_ACTIONS
+from app.resolution.service import NoLinksError as ResolutionNoLinksError
+from app.resolution.service import (
+    ResolutionGenerationError,
+    suggest_resolutions,
+)
 from app.storage.dynamodb import (
     EventNotFoundError,
     QuotaExceededError,
+    ResolutionInProgressError,
     RouteRiskStore,
     StorageError,
     SummaryInProgressError,
@@ -25,6 +32,8 @@ from app.summarization.service import (
     SummaryGenerationError,
     generate_event_summary,
 )
+
+_VALID_ACTIONS = frozenset(ALLOWED_ACTIONS)
 
 SERVICE_NAME = "route-risk-copilot"
 EVENT_ID_PATTERN = re.compile(r"^usgs#[A-Za-z0-9]+$")
@@ -181,18 +190,163 @@ def handler(event: dict[str, Any], context: object) -> dict[str, Any]:
             {"cache_hit": outcome.cache_hit, "summary": outcome.body},
         )
 
-    if method == "POST" and path.endswith("/review") and path.startswith("/events/"):
+    if method == "POST" and path.endswith("/resolutions/suggest") and path.startswith("/events/"):
         store = RouteRiskStore()
         event_id = _validate_event_id(_path_id(event))
         if event_id is None:
             return _json_response(400, {"error": "invalid_event_id"})
         try:
+            outcome = suggest_resolutions(
+                store,
+                event_id,
+                request_id=_request_id(event),
+            )
+        except EventNotFoundError:
+            return _json_response(404, {"error": "not_found"})
+        except ResolutionNoLinksError:
+            return _json_response(400, {"error": "no_links"})
+        except QuotaExceededError:
+            return _json_response(429, {"error": "bedrock_daily_quota"})
+        except ResolutionInProgressError:
+            return _json_response(409, {"error": "resolution_in_progress", "retryable": True})
+        except ResolutionGenerationError as exc:
+            _log(
+                "resolution_suggest_failed",
+                event,
+                event_id=event_id,
+                reason=str(exc),
+            )
+            return _json_response(502, {"error": "resolution_failed"})
+        except StorageError as exc:
+            return _json_response(500, {"error": "storage_error", "message": str(exc)})
+        _log(
+            "resolution_suggest",
+            event,
+            event_id=event_id,
+            cache_hit=outcome.cache_hit,
+            truncated=outcome.truncated,
+            model_id=outcome.body.get("model_id"),
+            latency_ms=outcome.body.get("latency_ms"),
+            input_tokens=outcome.body.get("input_tokens"),
+            output_tokens=outcome.body.get("output_tokens"),
+        )
+        return _json_response(
+            200,
+            {
+                "cache_hit": outcome.cache_hit,
+                "truncated": outcome.truncated,
+                "resolutions": outcome.body,
+            },
+        )
+
+    if method == "POST" and path.endswith("/decisions") and path.startswith("/events/"):
+        store = RouteRiskStore()
+        event_id = _validate_event_id(_path_id(event))
+        if event_id is None:
+            return _json_response(400, {"error": "invalid_event_id"})
+        body = _parse_body(event)
+        if body is None:
+            return _json_response(400, {"error": "invalid_json"})
+        shipment_id = body.get("shipment_id")
+        chosen_action = body.get("chosen_action")
+        note = body.get("note")
+        if not isinstance(shipment_id, str) or not shipment_id.strip():
+            return _json_response(400, {"error": "invalid_shipment_id"})
+        if not isinstance(chosen_action, str) or chosen_action not in _VALID_ACTIONS:
+            return _json_response(400, {"error": "invalid_action"})
+        operator_note = note if isinstance(note, str) and note.strip() else None
+        try:
+            detail = store.get_event_detail(event_id)
+        except EventNotFoundError:
+            return _json_response(404, {"error": "not_found"})
+        linked = {
+            str(link["shipment_id"]) for link in (detail.get("links") or []) if link.get("shipment_id")
+        }
+        if shipment_id not in linked:
+            return _json_response(400, {"error": "shipment_not_linked"})
+        suggested_action: str | None = None
+        resolutions = detail.get("resolutions")
+        if resolutions and not resolutions.get("stale"):
+            for row in resolutions.get("suggestions") or []:
+                if row.get("shipment_id") == shipment_id:
+                    suggested_action = row.get("recommended_action")
+                    break
+        try:
+            decision = store.save_decision(
+                event_id,
+                shipment_id=shipment_id,
+                chosen_action=chosen_action,
+                suggested_action=suggested_action,
+                operator_note=operator_note,
+            )
+        except StorageError as exc:
+            return _json_response(500, {"error": "storage_error", "message": str(exc)})
+        _log(
+            "decision",
+            event,
+            event_id=event_id,
+            shipment_id=shipment_id,
+            chosen_action=chosen_action,
+        )
+        return _json_response(200, {"decision": decision})
+
+    if method == "POST" and path.endswith("/review") and path.startswith("/events/"):
+        store = RouteRiskStore()
+        event_id = _validate_event_id(_path_id(event))
+        if event_id is None:
+            return _json_response(400, {"error": "invalid_event_id"})
+        body = _parse_body(event)
+        if body is None:
+            return _json_response(400, {"error": "invalid_json"})
+        acknowledge = body.get("acknowledge_pending_as_no_action") is True
+        pending: list[str] = []
+        try:
+            detail = store.get_event_detail(event_id)
+            links = detail.get("links") or []
+            decided_ids = {
+                str(row["shipment_id"])
+                for row in (detail.get("decisions") or [])
+                if row.get("shipment_id")
+            }
+            pending = sorted(
+                str(link["shipment_id"])
+                for link in links
+                if str(link.get("shipment_id", "")) and str(link["shipment_id"]) not in decided_ids
+            )
+            if pending and not acknowledge:
+                _log(
+                    "review_event",
+                    event,
+                    event_id=event_id,
+                    pending_count=len(pending),
+                    blocked=True,
+                )
+                return _json_response(409, {"error": "pending_decisions", "pending": pending})
+            if pending and acknowledge:
+                suggested_by_id: dict[str, str | None] = {}
+                resolutions = detail.get("resolutions")
+                if resolutions and not resolutions.get("stale"):
+                    for row in resolutions.get("suggestions") or []:
+                        sid = row.get("shipment_id")
+                        if isinstance(sid, str):
+                            suggested_by_id[sid] = row.get("recommended_action")
+                store.auto_no_action_for_pending(
+                    event_id,
+                    pending,
+                    suggested_by_id=suggested_by_id,
+                )
             meta = store.mark_reviewed(event_id)
         except EventNotFoundError:
             return _json_response(404, {"error": "not_found"})
         except StorageError as exc:
             return _json_response(500, {"error": "storage_error", "message": str(exc)})
-        _log("review_event", event, event_id=event_id)
+        _log(
+            "review_event",
+            event,
+            event_id=event_id,
+            pending_ack=acknowledge,
+            pending_count=len(pending) if links else 0,
+        )
         return _json_response(200, {"event": meta})
 
     if method == "POST" and path == "/demo/ingest":

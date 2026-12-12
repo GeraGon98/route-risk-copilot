@@ -93,6 +93,18 @@ export function severityRank(sev) {
   return SEVERITY_ORDER[sev] ?? 0;
 }
 
+const ACTION_LABELS = {
+  delay_shipment: "Retrasar envío",
+  alternate_route: "Ruta alterna",
+  safe_stop: "Parada segura",
+  contact_customer: "Contactar cliente",
+  no_action: "Sin acción",
+};
+
+export function actionLabel(code) {
+  return ACTION_LABELS[code] || code;
+}
+
 export function destLine(shipment) {
   const addr = shipment?.delivery_address;
   if (!addr) return "—";

@@ -24,6 +24,8 @@ const LAMBDA_BUNDLE = path.join(PROJECT_ROOT, "dist", "lambda_bundle");
 const BEDROCK_MODEL_ID = process.env.BEDROCK_MODEL_ID?.trim() ?? "us.amazon.nova-micro-v1:0";
 const BEDROCK_DAILY_INVOCATION_LIMIT = process.env.BEDROCK_DAILY_INVOCATION_LIMIT?.trim() ?? "40";
 const BEDROCK_MAX_OUTPUT_TOKENS = process.env.BEDROCK_MAX_OUTPUT_TOKENS?.trim() ?? "800";
+const BEDROCK_RESOLUTION_MAX_TOKENS =
+  process.env.BEDROCK_RESOLUTION_MAX_TOKENS?.trim() ?? "1800";
 
 const USGS_QUERY_URL =
   "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=4.5&limit=10&orderby=time";
@@ -124,6 +126,8 @@ export class RouteRiskCopilotStack extends Stack {
         BEDROCK_MODEL_ID,
         BEDROCK_DAILY_INVOCATION_LIMIT,
         BEDROCK_MAX_OUTPUT_TOKENS,
+        BEDROCK_RESOLUTION_MAX_TOKENS,
+        BEDROCK_READ_TIMEOUT_S: "30",
         BEDROCK_RESERVATION_SECONDS: "90",
       },
     });
@@ -385,6 +389,8 @@ export class RouteRiskCopilotStack extends Stack {
       ["/events/{id}", [HttpMethod.GET]],
       ["/events/{id}/review", [HttpMethod.POST]],
       ["/events/{id}/summary", [HttpMethod.POST]],
+      ["/events/{id}/resolutions/suggest", [HttpMethod.POST]],
+      ["/events/{id}/decisions", [HttpMethod.POST]],
       ["/demo/ingest", [HttpMethod.POST]],
     ];
 

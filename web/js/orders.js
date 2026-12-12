@@ -8,8 +8,8 @@ import {
   reviewLabel,
   statusLabel,
 } from "./format.js";
+import { decisionChip, hasDecision, openResolutionModal } from "./resolution.js";
 import { state, subscribe, shipmentImpactMap, syncHash, notify } from "./store.js";
-import { toast } from "./ui.js";
 
 /** @type {HTMLDialogElement | null} */
 let orderDialog = null;
@@ -122,6 +122,8 @@ function openOrderModal(shipment) {
 
   const eventsList = impacts
     .map(({ event, link }) => {
+      const detail = state.eventDetails.get(event.event_id);
+      const decided = hasDecision(detail, shipment.shipment_id);
       return `<li class="impact-row">
         <div><strong>${escapeHtml(eventTitle(event))}</strong>
         <span class="pill pill-${event.severity}">${escapeHtml(event.severity)}</span>
@@ -129,6 +131,8 @@ function openOrderModal(shipment) {
         <div>${Number(link.distance_km).toFixed(1)} km · ${escapeHtml(reasonLong(link.match_reason))}</div>
         <div class="row-actions">
         <span class="${event.review_status === "reviewed" ? "status-reviewed" : "status-pending"}">${reviewLabel(event.review_status)}</span>
+        ${detail ? decisionChip(detail, shipment.shipment_id) : ""}
+        <button type="button" class="btn ${decided ? "secondary" : "primary"} tiny" data-resolve-event="${escapeHtml(event.event_id)}">${decided ? "Cambiar decisión" : "Resolver"}</button>
         <button type="button" class="btn secondary tiny" data-event-jump="${escapeHtml(event.event_id)}">Ver evento</button>
         </div></li>`;
     })
@@ -140,7 +144,7 @@ function openOrderModal(shipment) {
 
   body.innerHTML = `
     ${alertHtml}
-    <p class="muted tiny">Calculado por regla v1.0</p>
+    <p class="muted tiny">Calculado por regla v1.0 · Rutas marítimas de demo (puertos en tierra; tránsito por mar solo donde aplica la regla)</p>
     <h3>Eventos que afectan esta orden</h3>
     <ul class="plain-list">${eventsList || "<li class=\"muted\">Ninguno</li>"}</ul>
     <h3>Datos de la orden</h3>
@@ -154,6 +158,13 @@ function openOrderModal(shipment) {
     </dl>
     <h4>Líneas</h4><ul class="plain-list">${lines || "<li>—</li>"}</ul>`;
 
+  body.querySelectorAll("[data-resolve-event]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const eid = btn.getAttribute("data-resolve-event");
+      orderDialog?.close();
+      if (eid) openResolutionModal({ eventId: eid, shipmentId: shipment.shipment_id });
+    });
+  });
   body.querySelectorAll("[data-event-jump]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const eid = btn.getAttribute("data-event-jump");

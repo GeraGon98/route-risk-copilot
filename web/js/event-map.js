@@ -549,7 +549,7 @@ function renderModal() {
     <header class="em-head">
       <div><h2 id="map-dialog-title">Mapa del evento</h2>
       <p class="muted">${escapeHtml(eventTitle(current.event))}</p></div>
-      <span class="em-tag">Ruta ilustrativa · datos sintéticos</span>
+      <span class="em-tag">Ruta marítima ilustrativa · origen y destino en tierra · datos sintéticos</span>
     </header>
     <div class="em-layout">
       <div class="em-map-col">

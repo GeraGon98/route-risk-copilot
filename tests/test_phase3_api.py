@@ -119,7 +119,12 @@ def test_review_flow(dynamodb_table: str) -> None:
     _seed(dynamodb_table)
     router.handler(_http_event("POST", "/demo/ingest", body={"mode": "fixture"}), None)
     reviewed = router.handler(
-        _http_event("POST", f"/events/{EVENT_ID}/review", path_id=EVENT_ID),
+        _http_event(
+            "POST",
+            f"/events/{EVENT_ID}/review",
+            path_id=EVENT_ID,
+            body={"acknowledge_pending_as_no_action": True},
+        ),
         None,
     )
     assert reviewed["statusCode"] == 200
@@ -172,7 +177,12 @@ def test_review_persisted_on_get(dynamodb_table: str) -> None:
     _seed(dynamodb_table)
     router.handler(_http_event("POST", "/demo/ingest", body={"mode": "fixture"}), None)
     router.handler(
-        _http_event("POST", f"/events/{EVENT_ID}/review", path_id=EVENT_ID),
+        _http_event(
+            "POST",
+            f"/events/{EVENT_ID}/review",
+            path_id=EVENT_ID,
+            body={"acknowledge_pending_as_no_action": True},
+        ),
         None,
     )
     detail = json.loads(
