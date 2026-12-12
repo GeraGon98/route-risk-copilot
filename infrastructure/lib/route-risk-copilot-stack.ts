@@ -15,6 +15,7 @@ import type { Construct } from "constructs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { OperationsDashboard } from "./operations-dashboard.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.join(__dirname, "../..");
@@ -324,7 +325,7 @@ export class RouteRiskCopilotStack extends Stack {
     });
     ingestSchedule.addResourceDependency(ingestScheduleGroup.node.defaultChild as scheduler.CfnScheduleGroup);
 
-    new Alarm(this, "MatchDlqAlarm", {
+    const matchDlqAlarm = new Alarm(this, "MatchDlqAlarm", {
       alarmName: "RouteRisk-MatchDlq-Visible",
       metric: matchDlq.metricApproximateNumberOfMessagesVisible(),
       threshold: 1,
@@ -432,5 +433,22 @@ export class RouteRiskCopilotStack extends Stack {
     new CfnOutput(this, "IngestScheduleGroupName", { value: ingestScheduleGroup.scheduleGroupName });
     new CfnOutput(this, "IngestProducerLogGroup", { value: producerLogGroup.logGroupName });
     new CfnOutput(this, "MatchConsumerLogGroup", { value: matchLogGroup.logGroupName });
+
+    const operationsDashboard = new OperationsDashboard(this, "OperationsDashboard", {
+      matchDlqAlarm,
+      matchQueue,
+      matchDlq,
+      apiHandler,
+      ingestProducer,
+      matchConsumer,
+      httpApi,
+      apiLogGroup: logGroup,
+      producerLogGroup,
+      matchLogGroup,
+    });
+
+    new CfnOutput(this, "OperationsDashboardName", {
+      value: operationsDashboard.dashboard.dashboardName,
+    });
   }
 }

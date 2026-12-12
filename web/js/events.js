@@ -12,6 +12,10 @@ import { openSummaryModal, summaryButtonLabel } from "./summary.js";
 import { state, subscribe, notify, syncHash } from "./store.js";
 import { destLine as shipDest, statusLabel as stLabel } from "./format.js";
 import { toast } from "./ui.js";
+import { renderEventMap } from "./event-map.js";
+
+/** @type {string | undefined} */
+let mapSelectedShipmentId;
 
 function filteredEvents() {
   let rows = [...state.events];
@@ -60,6 +64,7 @@ function renderList() {
 }
 
 function selectEvent(eventId) {
+  mapSelectedShipmentId = undefined;
   state.selectedEventId = eventId;
   syncHash();
   renderList();
@@ -133,6 +138,10 @@ function renderDetail() {
     </dl>
     <h3>Órdenes afectadas (${links.length})</h3>
     <p class="muted tiny">Calculado por regla v1.0</p>
+    <details class="event-map-disclosure">
+      <summary>Mapa del evento</summary>
+      <div id="event-map-host" class="event-map-host"></div>
+    </details>
     ${
       links.length
         ? `<div class="table-wrap table-tall"><table>
@@ -155,6 +164,22 @@ function renderDetail() {
     if (sumBtn instanceof HTMLElement) openSummaryModal(ev, det, sumBtn);
   });
   document.getElementById("ev-review-btn")?.addEventListener("click", () => markReviewed(id));
+
+  const mapHost = document.getElementById("event-map-host");
+  if (mapHost) {
+    renderEventMap(
+      mapHost,
+      {
+        event: ev,
+        links,
+        shipments: state.shipments,
+        selectedShipmentId: mapSelectedShipmentId,
+      },
+      (id) => {
+        mapSelectedShipmentId = id;
+      },
+    );
+  }
 }
 
 async function markReviewed(eventId) {

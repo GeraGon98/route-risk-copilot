@@ -24,3 +24,46 @@ jobs:
         run: uv run --locked python scripts/verify_lambda_bundle.py
       - name: Pytest
         run: uv run --locked pytest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: infrastructure/package-lock.json
+      - name: CDK build and synth (strict)
+        working-directory: infrastructure
+        env:
+          CDK_DEFAULT_ACCOUNT: "123456789012"
+          CDK_DEFAULT_REGION: us-east-2
+        run: |
+          npm ci
+          npm run build
+          npm run synth -- --strict
+      - name: Verify web JS module syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in web/js/*.js; do
+            node --check "$f"
+          done
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks (pinned)
+        env:
+          GITLEAKS_VERSION: "8.24.2"
+          GITLEAKS_SHA256: "fa0500f6b7e41d28791ebc680f5dd9899cd42b58629218a5f041efa899151a8e"
+        run: |
+          set -euo pipefail
+          TARBALL="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          URL="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${TARBALL}"
+          curl -fsSL "$URL" -o "$TARBALL"
+          echo "${GITLEAKS_SHA256}  ${TARBALL}" | sha256sum -c -
+          tar -xzf "$TARBALL" gitleaks
+          chmod +x gitleaks
+          ./gitleaks detect --source . --redact --verbose
