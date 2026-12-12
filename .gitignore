@@ -40,7 +40,10 @@ Thumbs.db
 # Local curl payloads
 ingest.json
 ingest-live.json
+ingest-bogus.json
+out.json
 scripts/ingest-body.json
+infrastructure/out-ingest.json
 
 # Generated at publish (contains API URL)
 web/config.js

@@ -14,6 +14,8 @@ if str(_ROOT) not in sys.path:
 
 def main() -> int:
     importlib.import_module("app.api.router")
+    importlib.import_module("app.workers.ingest")
+    importlib.import_module("app.workers.match")
     importlib.import_module("app.summarization.contract")
     fixture = _ROOT / "data" / "fixtures" / "usgs-ingest-fixture.geojson"
     if not fixture.is_file():

@@ -14,6 +14,9 @@ DEFAULT_USGS_QUERY_URL = (
     "https://earthquake.usgs.gov/fdsnws/event/1/query"
     "?format=geojson&minmagnitude=4.5&limit=10&orderby=time"
 )
+DEFAULT_USGS_FEED_URL = (
+    "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson"
+)
 DEFAULT_TIMEOUT_SEC = 8
 DEFAULT_MAX_BYTES = 512_000
 
@@ -26,6 +29,10 @@ def _query_url() -> str:
     return os.environ.get("USGS_QUERY_URL", DEFAULT_USGS_QUERY_URL).strip()
 
 
+def _feed_url() -> str:
+    return os.environ.get("USGS_FEED_URL", DEFAULT_USGS_FEED_URL).strip()
+
+
 def _timeout_sec() -> float:
     raw = os.environ.get("USGS_TIMEOUT_SEC", str(DEFAULT_TIMEOUT_SEC)).strip()
     return float(raw)
@@ -36,9 +43,9 @@ def _max_bytes() -> int:
     return int(raw)
 
 
-def fetch_geojson() -> dict[str, Any]:
+def fetch_geojson_from_url(url: str) -> dict[str, Any]:
     request = urllib.request.Request(
-        _query_url(),
+        url,
         headers={"Accept": "application/json", "User-Agent": "route-risk-copilot/1.0"},
         method="GET",
     )
@@ -62,6 +69,14 @@ def fetch_geojson() -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise UsgsFetchError("USGS response must be an object")
     return payload
+
+
+def fetch_geojson() -> dict[str, Any]:
+    return fetch_geojson_from_url(_query_url())
+
+
+def fetch_scheduled_feed_geojson() -> dict[str, Any]:
+    return fetch_geojson_from_url(_feed_url())
 
 
 def fetch_normalized_live(max_events: int):

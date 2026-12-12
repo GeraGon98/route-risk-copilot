@@ -2,11 +2,15 @@ import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-
 import { CfnApp, CfnBranch } from "aws-cdk-lib/aws-amplify";
 import { CorsHttpMethod, HttpApi, HttpMethod, CfnStage } from "aws-cdk-lib/aws-apigatewayv2";
 import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
+import { Alarm, ComparisonOperator, TreatMissingData } from "aws-cdk-lib/aws-cloudwatch";
 import { AttributeType, Billing, TableV2 } from "aws-cdk-lib/aws-dynamodb";
+import { Effect, PolicyStatement, Role, ServicePrincipal } from "aws-cdk-lib/aws-iam";
 import { Architecture, Code, Function, Runtime } from "aws-cdk-lib/aws-lambda";
+import { SqsEventSource } from "aws-cdk-lib/aws-lambda-event-sources";
 import { LogGroup, RetentionDays } from "aws-cdk-lib/aws-logs";
 import { CfnQueryDefinition } from "aws-cdk-lib/aws-logs";
-import { Effect, PolicyStatement } from "aws-cdk-lib/aws-iam";
+import * as scheduler from "aws-cdk-lib/aws-scheduler";
+import { Queue } from "aws-cdk-lib/aws-sqs";
 import type { Construct } from "constructs";
 import fs from "node:fs";
 import path from "node:path";
@@ -22,6 +26,10 @@ const BEDROCK_MAX_OUTPUT_TOKENS = process.env.BEDROCK_MAX_OUTPUT_TOKENS?.trim() 
 
 const USGS_QUERY_URL =
   "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=4.5&limit=10&orderby=time";
+const USGS_FEED_URL =
+  "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson";
+const INGEST_SCHEDULE_RATE_MINUTES = process.env.INGEST_SCHEDULE_RATE_MINUTES?.trim() ?? "30";
+const INGEST_SCHEDULE_ENABLED = process.env.INGEST_SCHEDULE_ENABLED?.trim() !== "false";
 
 export class RouteRiskCopilotStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
@@ -142,6 +150,201 @@ export class RouteRiskCopilotStack extends Stack {
       }),
     );
 
+    const matchDlq = new Queue(this, "MatchDlq", {
+      retentionPeriod: Duration.days(14),
+    });
+
+    const matchQueue = new Queue(this, "MatchQueue", {
+      visibilityTimeout: Duration.seconds(180),
+      retentionPeriod: Duration.days(4),
+      deadLetterQueue: {
+        queue: matchDlq,
+        maxReceiveCount: 5,
+      },
+    });
+
+    const producerLogGroup = new LogGroup(this, "IngestProducerLogs", {
+      retention: RetentionDays.ONE_WEEK,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+
+    const matchLogGroup = new LogGroup(this, "MatchConsumerLogs", {
+      retention: RetentionDays.ONE_WEEK,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+
+    const ingestProducer = new Function(this, "IngestProducer", {
+      runtime: Runtime.PYTHON_3_12,
+      architecture: Architecture.ARM_64,
+      handler: "app.workers.ingest.handler",
+      code: Code.fromAsset(lambdaAsset, {
+        exclude:
+          lambdaAsset === LAMBDA_BUNDLE
+            ? []
+            : [
+                "infrastructure/**",
+                "tests/**",
+                "web/**",
+                "docs/**",
+                "scripts/phase2.py",
+                "data/synthetic/**",
+                ".github/**",
+                ".pytest_cache/**",
+                ".ruff_cache/**",
+                "dist/**",
+                "**/__pycache__/**",
+                "**/*.pyc",
+                ".env",
+                ".env.*",
+                "uv.lock",
+                "README.md",
+              ],
+      }),
+      memorySize: 256,
+      timeout: Duration.seconds(60),
+      logGroup: producerLogGroup,
+      environment: {
+        TABLE_NAME: table.tableName,
+        INGEST_QUEUE_URL: matchQueue.queueUrl,
+        USGS_FEED_URL,
+        MAX_SCHEDULED_EVENTS: "20",
+        USGS_TIMEOUT_SEC: "8",
+        USGS_MAX_BYTES: "512000",
+      },
+    });
+
+    ingestProducer.addToRolePolicy(
+      new PolicyStatement({
+        effect: Effect.ALLOW,
+        actions: ["dynamodb:GetItem"],
+        resources: [table.tableArn],
+      }),
+    );
+
+    matchQueue.grantSendMessages(ingestProducer);
+
+    ingestProducer.addToRolePolicy(
+      new PolicyStatement({
+        effect: Effect.ALLOW,
+        actions: ["logs:CreateLogStream", "logs:PutLogEvents"],
+        resources: [producerLogGroup.logGroupArn],
+      }),
+    );
+
+    const matchConsumer = new Function(this, "MatchConsumer", {
+      runtime: Runtime.PYTHON_3_12,
+      architecture: Architecture.ARM_64,
+      handler: "app.workers.match.handler",
+      code: Code.fromAsset(lambdaAsset, {
+        exclude:
+          lambdaAsset === LAMBDA_BUNDLE
+            ? []
+            : [
+                "infrastructure/**",
+                "tests/**",
+                "web/**",
+                "docs/**",
+                "scripts/phase2.py",
+                "data/synthetic/**",
+                ".github/**",
+                ".pytest_cache/**",
+                ".ruff_cache/**",
+                "dist/**",
+                "**/__pycache__/**",
+                "**/*.pyc",
+                ".env",
+                ".env.*",
+                "uv.lock",
+                "README.md",
+              ],
+      }),
+      memorySize: 256,
+      timeout: Duration.seconds(30),
+      logGroup: matchLogGroup,
+      environment: {
+        TABLE_NAME: table.tableName,
+        TTL_DAYS: "30",
+      },
+    });
+
+    matchConsumer.addToRolePolicy(
+      new PolicyStatement({
+        effect: Effect.ALLOW,
+        actions: [
+          "dynamodb:Query",
+          "dynamodb:GetItem",
+          "dynamodb:PutItem",
+          "dynamodb:TransactWriteItems",
+        ],
+        resources: [table.tableArn, `${table.tableArn}/index/GSI1`],
+      }),
+    );
+
+    matchConsumer.addToRolePolicy(
+      new PolicyStatement({
+        effect: Effect.ALLOW,
+        actions: ["logs:CreateLogStream", "logs:PutLogEvents"],
+        resources: [matchLogGroup.logGroupArn],
+      }),
+    );
+
+    matchConsumer.addEventSource(
+      new SqsEventSource(matchQueue, {
+        batchSize: 5,
+        reportBatchItemFailures: true,
+      }),
+    );
+
+    const ingestScheduleGroup = new scheduler.ScheduleGroup(this, "IngestScheduleGroup", {
+      scheduleGroupName: "route-risk-ingest",
+    });
+
+    const schedulerRole = new Role(this, "IngestSchedulerRole", {
+      assumedBy: new ServicePrincipal("scheduler.amazonaws.com"),
+    });
+    ingestProducer.grantInvoke(schedulerRole);
+
+    const ingestScheduleName = "route-risk-ingest-poll";
+    const ingestSchedule = new scheduler.CfnSchedule(this, "IngestPollSchedule", {
+      name: ingestScheduleName,
+      groupName: ingestScheduleGroup.scheduleGroupName,
+      scheduleExpression: `rate(${INGEST_SCHEDULE_RATE_MINUTES} minutes)`,
+      scheduleExpressionTimezone: "UTC",
+      flexibleTimeWindow: { mode: "OFF" },
+      state: INGEST_SCHEDULE_ENABLED ? "ENABLED" : "DISABLED",
+      description: "Poll USGS 4.5+ feed and enqueue new events",
+      target: {
+        arn: ingestProducer.functionArn,
+        roleArn: schedulerRole.roleArn,
+        retryPolicy: {
+          maximumRetryAttempts: 2,
+          maximumEventAgeInSeconds: 300,
+        },
+      },
+    });
+    ingestSchedule.addResourceDependency(ingestScheduleGroup.node.defaultChild as scheduler.CfnScheduleGroup);
+
+    new Alarm(this, "MatchDlqAlarm", {
+      alarmName: "RouteRisk-MatchDlq-Visible",
+      metric: matchDlq.metricApproximateNumberOfMessagesVisible(),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: TreatMissingData.NOT_BREACHING,
+      alarmDescription: "Match DLQ has at least one visible message (poison / invalid payload)",
+    });
+
+    new CfnQueryDefinition(this, "IngestPollMetricsQuery", {
+      name: "RouteRiskIngestPollMetrics",
+      logGroupNames: [producerLogGroup.logGroupName],
+      queryString: [
+        "fields @timestamp, published, skipped_existing_meta, send_failures, malformed_skipped, capped",
+        "| filter event = 'ingest_poll'",
+        "| sort @timestamp desc",
+        "| limit 50",
+      ].join(" "),
+    });
+
     apiHandler.addToRolePolicy(
       new PolicyStatement({
         effect: Effect.ALLOW,
@@ -223,5 +426,11 @@ export class RouteRiskCopilotStack extends Stack {
     new CfnOutput(this, "AmplifyAppId", { value: webApp.attrAppId });
     new CfnOutput(this, "AmplifyBranch", { value: "demo" });
     new CfnOutput(this, "WebUrl", { value: webUrl });
+    new CfnOutput(this, "MatchQueueUrl", { value: matchQueue.queueUrl });
+    new CfnOutput(this, "MatchDlqUrl", { value: matchDlq.queueUrl });
+    new CfnOutput(this, "IngestScheduleName", { value: ingestScheduleName });
+    new CfnOutput(this, "IngestScheduleGroupName", { value: ingestScheduleGroup.scheduleGroupName });
+    new CfnOutput(this, "IngestProducerLogGroup", { value: producerLogGroup.logGroupName });
+    new CfnOutput(this, "MatchConsumerLogGroup", { value: matchLogGroup.logGroupName });
   }
 }

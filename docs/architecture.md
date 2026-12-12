@@ -1,16 +1,22 @@
 # Arquitectura P0 — RouteRisk Copilot
 
-Estado: **Fase 4** (UI + demo navegador). Bedrock, SQS y ingesta automática quedan fuera de P0.
+Estado: **Fase 6** (ingesta programada + SQS). P0/P1 HTTP y Bedrock sin cambios de contrato.
 
 ## Diagrama
 
 ```mermaid
 flowchart LR
-  user[Operador / demo] --> amplify[Amplify Hosting<br/>rama demo]
-  amplify -->|HTTPS fetch| apigw[API Gateway HTTP API]
-  apigw --> lambda[Lambda Python<br/>app.api.router]
-  lambda --> ddb[(DynamoDB<br/>tabla única + GSI1)]
-  lambda --> usgs[USGS GeoJSON<br/>solo modo live]
+  user[Operador / demo] --> amplify[Amplify Hosting]
+  amplify --> apigw[API Gateway HTTP API]
+  apigw --> apiLambda[Lambda API<br/>ingesta síncrona]
+  sched[EventBridge Scheduler<br/>rate 30m] --> prodLambda[Lambda productor]
+  prodLambda --> usgsFeed[USGS feed 4.5+ / 24h]
+  prodLambda --> sqs[SQS MatchQueue]
+  sqs --> matchLambda[Lambda consumidor<br/>match + persist]
+  sqs --> dlq[DLQ + alarma CW]
+  apiLambda --> ddb[(DynamoDB)]
+  matchLambda --> ddb
+  apiLambda --> usgsLive[USGS query<br/>modo live API]
 ```
 
 ## Componentes

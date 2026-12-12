@@ -9,6 +9,7 @@ Operations teams often learn about external disruptions after routes or orders a
 ## Scope (current)
 
 - **Phase 4 (demo UI):** static `web/` on Amplify Hosting (`demo` branch), ZIP publish script, CORS to Amplify origin (`us-east-2`).
+- **Phase 6:** EventBridge Scheduler → Lambda productor (USGS feed 4.5+/24h) → SQS → Lambda matching; DLQ + alarma; `POST /demo/ingest` sigue síncrono.
 - **Phase 3 (AWS):** DynamoDB single-table, `POST /demo/ingest` (`fixture`|`live`), shipments/events APIs, structured logs + saved Insights query.
 - **Phase 2 (local):** USGS adapter, matching rule v1, synthetic data, labeled metrics.
 - **Next:** Bedrock summary (P1) after L4 browser validation.

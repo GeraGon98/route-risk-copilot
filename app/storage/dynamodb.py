@@ -195,6 +195,17 @@ class RouteRiskStore:
                 return False
             raise StorageError(str(exc)) from exc
 
+    def has_event_meta(self, event_id: str) -> bool:
+        now = datetime.now(UTC)
+        response = self._table.get_item(
+            Key={"PK": event_pk(event_id), "SK": SK_META},
+            ConsistentRead=True,
+        )
+        item = response.get("Item")
+        if not item:
+            return False
+        return not _is_expired(item, now)
+
     def list_active_shipments(self, active_statuses: frozenset[str]) -> list[dict[str, Any]]:
         now = datetime.now(UTC)
         response = self._table.query(

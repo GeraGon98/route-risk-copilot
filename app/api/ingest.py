@@ -10,10 +10,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
+from app.ingestion.process import process_normalized_event
 from app.ingestion.usgs import UsgsParseError, normalize_geojson
 from app.ingestion.usgs_fetch import UsgsFetchError, fetch_normalized_live
-from app.matching.config import DEFAULT_CONFIG
-from app.matching.rule import match_event
 from app.storage.dynamodb import RouteRiskStore, StorageError, TransactionTooLargeError
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -50,7 +49,6 @@ def run_ingest(mode: IngestMode, store: RouteRiskStore | None = None) -> IngestS
         events = fetch_normalized_live(max_events=max_live)
     ingest_ms = (time.perf_counter() - ingest_started) * 1000
 
-    shipments = table.list_active_shipments(DEFAULT_CONFIG.active_statuses)
     calculated_at = datetime.now(UTC)
 
     events_ingested = 0
@@ -59,8 +57,7 @@ def run_ingest(mode: IngestMode, store: RouteRiskStore | None = None) -> IngestS
     matching_started = time.perf_counter()
 
     for event in events:
-        links = match_event(event, shipments, DEFAULT_CONFIG, calculated_at)
-        outcome = table.save_event_with_links(event, links, calculated_at)
+        outcome = process_normalized_event(event, table, calculated_at=calculated_at)
         if outcome.status == "ingested":
             events_ingested += 1
             links_created += outcome.link_count
