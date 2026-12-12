@@ -14,6 +14,9 @@ class EvidenceItem(BaseModel):
 
     shipment_id: str = Field(min_length=1)
     reason: str = Field(min_length=1)
+    order_id: str | None = None
+    distance_km: float | None = None
+    match_reason: str | None = None
 
 
 class SummaryPayload(BaseModel):

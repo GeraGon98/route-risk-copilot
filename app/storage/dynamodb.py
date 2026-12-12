@@ -502,7 +502,15 @@ class RouteRiskStore:
             sk = summary_sk(rule_version)
             candidate = summaries_by_sk.get(sk)
             if candidate and candidate.get("status") == "complete":
-                payload["summary"] = candidate
+                from app.summarization.fingerprint import compute_summary_fingerprint
+
+                summary_fp = compute_summary_fingerprint(
+                    rule_version=rule_version,
+                    severity=str(meta["severity"]),
+                    links=links,
+                )
+                stale = candidate.get("fingerprint") != summary_fp
+                payload["summary"] = {**candidate, "stale": stale}
             from app.resolution.batch import select_links_for_resolution
             from app.resolution.fingerprint import compute_resolution_fingerprint
 
@@ -670,6 +678,14 @@ class RouteRiskStore:
             return None
         return hydrated
 
+    def delete_completed_summary(self, event_id: str, rule_version: str) -> None:
+        try:
+            self._table.delete_item(
+                Key={"PK": event_pk(event_id), "SK": summary_sk(rule_version)},
+            )
+        except ClientError as exc:
+            raise StorageError(str(exc)) from exc
+
     def try_acquire_summary_reservation(
         self,
         event_id: str,
@@ -787,6 +803,7 @@ class RouteRiskStore:
         summary_fields: dict[str, Any],
         model_id: str,
         prompt_version: str,
+        fingerprint: str,
         latency_ms: int,
         input_tokens: int,
         output_tokens: int,
@@ -803,6 +820,7 @@ class RouteRiskStore:
             "rule_version": rule_version,
             "model_id": model_id,
             "prompt_version": prompt_version,
+            "fingerprint": fingerprint,
             "latency_ms": latency_ms,
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,

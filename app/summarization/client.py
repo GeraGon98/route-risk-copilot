@@ -48,9 +48,9 @@ def _max_tokens(profile: str = "summary") -> int:
         cap = 2048
         default = 1800
     else:
-        raw = os.environ.get("BEDROCK_MAX_OUTPUT_TOKENS", "512").strip()
+        raw = os.environ.get("BEDROCK_MAX_OUTPUT_TOKENS", "900").strip()
         cap = 4096
-        default = 512
+        default = 900
     try:
         value = int(raw) if raw else default
     except ValueError as exc:
@@ -142,7 +142,16 @@ def converse(
 def invoke_summary(
     event: dict[str, Any],
     links: list[dict[str, Any]],
+    shipments_by_id: dict[str, dict[str, Any]],
     rule_version: str,
+    *,
+    radius_km: float,
 ) -> ConverseResult:
-    user_text = build_model_input(event, links, rule_version)
+    user_text = build_model_input(
+        event,
+        links,
+        shipments_by_id,
+        rule_version,
+        radius_km=radius_km,
+    )
     return converse(system_message(), user_text, profile="summary", temperature=0)

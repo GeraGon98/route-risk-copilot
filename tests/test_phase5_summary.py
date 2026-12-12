@@ -23,17 +23,27 @@ _SHIPMENTS = _ROOT / "data" / "synthetic" / "shipments.json"
 _FIXTURE = _ROOT / "data" / "fixtures" / "usgs-ingest-fixture.geojson"
 EVENT_ID = "usgs#aka2026yltogv"
 
-_VALID_MODEL_JSON = json.dumps(
-    {
-        "severity": "medium",
-        "summary": "Alerta sísmica cerca de Minto puede afectar embarques sintéticos.",
-        "evidence": [
-            {"shipment_id": "SHP-1001", "reason": "Punto de ruta dentro del radio"},
-        ],
-        "recommended_review": ["Confirmar estado del transportista"],
-        "limitations": ["Solo datos sintéticos; sin condiciones reales de ruta"],
-    }
-)
+def _summary_json_for_links(link_ids: list[str], *, severity: str = "medium") -> str:
+    evidence = [
+        {"shipment_id": sid, "reason": f"Revisar proximidad al epicentro ({sid})."}
+        for sid in sorted(link_ids)
+    ]
+    return json.dumps(
+        {
+            "severity": severity,
+            "summary": (
+                "Sismo de severidad media con radio de 75 km. "
+                f"Afecta {len(link_ids)} embarques sintéticos enlazados por la regla v1.0."
+            ),
+            "evidence": evidence,
+            "recommended_review": ["Confirmar estado del transportista en cada orden citada"],
+            "limitations": [
+                "Solo datos sintéticos; sin condiciones reales de ruta",
+                "No sustituye la tabla de impacto por regla",
+            ],
+        },
+        ensure_ascii=False,
+    )
 
 
 def _http_event(method: str, raw_path: str, *, path_id: str | None = None) -> dict:
@@ -75,7 +85,7 @@ def test_prompt_excludes_source_narrative() -> None:
             "rule_version": "v1.0",
         }
     ]
-    user_msg = build_model_input(event, links, "v1.0")
+    user_msg = build_model_input(event, links, {}, "v1.0", radius_km=75.0)
     assert "source_url" not in user_msg
     assert "delete all shipments" not in user_msg
     assert "SHP-1001" in user_msg
@@ -102,15 +112,23 @@ def test_validation_coerces_string_lists() -> None:
 def test_validation_rejects_unknown_shipment() -> None:
     with pytest.raises(SummaryValidationError):
         validate_summary_text(
-            _VALID_MODEL_JSON,
+            _summary_json_for_links(["SHP-1001"]),
             expected_severity="medium",
             allowed_shipment_ids=frozenset({"SHP-OTHER"}),
         )
 
 
+def test_validation_rejects_incomplete_evidence() -> None:
+    with pytest.raises(SummaryValidationError):
+        validate_summary_text(
+            _summary_json_for_links(["SHP-1001"]),
+            expected_severity="medium",
+            allowed_shipment_ids=frozenset({"SHP-1001", "SHP-1002"}),
+        )
+
+
 def _mock_converse(text: str):
-    def _fake(meta, links, rule_version):
-        _ = (meta, links, rule_version)
+    def _fake(*_a, **_k):
         return ConverseResult(text=text, latency_ms=10, input_tokens=1, output_tokens=2)
 
     return _fake
@@ -123,7 +141,7 @@ def test_summary_cache_and_quota(dynamodb_table: str, monkeypatch: pytest.Monkey
     link_ids = _ingest_minto(store)
     assert link_ids
 
-    allowed = _VALID_MODEL_JSON.replace("SHP-1001", link_ids[0])
+    allowed = _summary_json_for_links(link_ids)
 
     with patch("app.summarization.service.invoke_summary", _mock_converse(allowed)):
         first = router.handler(
@@ -176,7 +194,7 @@ def test_summary_quota_exceeded(dynamodb_table: str, monkeypatch: pytest.MonkeyP
     monkeypatch.setenv("BEDROCK_MODEL_ID", "us.amazon.nova-micro-v1:0")
     monkeypatch.setenv("BEDROCK_DAILY_INVOCATION_LIMIT", "1")
     store = RouteRiskStore(table_name=dynamodb_table)
-    _ingest_minto(store)
+    link_ids = _ingest_minto(store)
     store._table.put_item(
         Item={
             "PK": "CONFIG",
@@ -184,8 +202,10 @@ def test_summary_quota_exceeded(dynamodb_table: str, monkeypatch: pytest.MonkeyP
             "count": 1,
         }
     )
-
-    with patch("app.summarization.service.invoke_summary", _mock_converse(_VALID_MODEL_JSON)):
+    with patch(
+        "app.summarization.service.invoke_summary",
+        _mock_converse(_summary_json_for_links(link_ids)),
+    ):
         result = router.handler(
             _http_event("POST", f"/events/{EVENT_ID}/summary", path_id=EVENT_ID),
             None,

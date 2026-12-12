@@ -59,8 +59,15 @@ def validate_summary_text(
     if payload.severity != expected_severity:
         raise SummaryValidationError("severity_mismatch")
 
+    seen: set[str] = set()
     for item in payload.evidence:
+        if item.shipment_id in seen:
+            raise SummaryValidationError("duplicate_shipment_in_evidence")
+        seen.add(item.shipment_id)
         if item.shipment_id not in allowed_shipment_ids:
             raise SummaryValidationError("unknown_shipment_in_evidence")
+
+    if seen != set(allowed_shipment_ids):
+        raise SummaryValidationError("incomplete_evidence")
 
     return ValidatedSummary(payload=payload, raw_text=raw_json)

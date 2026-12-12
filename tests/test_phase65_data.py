@@ -104,6 +104,6 @@ def test_build_model_input_excludes_place() -> None:
         "place": "Secret narrative place name",
         "magnitude": 5.2,
     }
-    msg = build_model_input(event, [], "v1.0")
+    msg = build_model_input(event, [], {}, "v1.0", radius_km=75.0)
     assert "place" not in msg
     assert "Secret narrative" not in msg

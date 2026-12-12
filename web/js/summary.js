@@ -1,6 +1,5 @@
 import { api } from "./api.js";
 import { escapeHtml, eventTitle, reasonLong } from "./format.js";
-import { markEventReviewed } from "./review.js";
 import { state, notify } from "./store.js";
 import { markOpener } from "./ui.js";
 
@@ -16,9 +15,7 @@ export function initSummaryModal() {
   bodyEl = document.getElementById("summary-dialog-body");
   traceEl = document.getElementById("summary-dialog-trace");
   const closeBtn = document.getElementById("summary-close");
-  const reviewBtn = document.getElementById("summary-mark-reviewed");
   closeBtn?.addEventListener("click", () => dialog?.close());
-  reviewBtn?.addEventListener("click", () => markReviewedFromModal());
 }
 
 /**
@@ -36,7 +33,7 @@ export async function openSummaryModal(ev, detail, openerBtn) {
   dialog.showModal();
 
   const cached = detail.summary;
-  if (cached?.status === "complete") {
+  if (cached?.status === "complete" && !cached.stale) {
     renderSummary(cached, true);
     return;
   }
@@ -67,11 +64,21 @@ export async function openSummaryModal(ev, detail, openerBtn) {
       msg = "Otro proceso genera el resumen; reintenta en unos segundos.";
     else if (status === 502)
       msg = "Salida del modelo no válida; usa la tabla de órdenes afectadas.";
-  bodyEl.innerHTML = `<p class="summary-error">${escapeHtml(msg)}</p>
+    bodyEl.innerHTML = `<p class="summary-error">${escapeHtml(msg)}</p>
     <div class="limitations-box"><strong>Limitaciones</strong>
     <ul><li>Datos sintéticos; sin verificación en campo.</li>
     <li>El resumen no sustituye la evidencia calculada por regla.</li></ul></div>`;
   }
+}
+
+/** @param {object} row */
+function evidenceLabel(row) {
+  const orderId = row.order_id;
+  const sid = row.shipment_id;
+  if (orderId && orderId !== sid) {
+    return `${orderId} · ${sid}`;
+  }
+  return orderId || sid || "—";
 }
 
 /** @param {object} summary @param {boolean} cacheHit */
@@ -80,10 +87,13 @@ function renderSummary(summary, cacheHit) {
   const ev = state.events.find((e) => e.event_id === openEventId);
   const title = ev ? eventTitle(ev) : "";
   const evidence = (summary.evidence || [])
-    .map(
-      (row) =>
-        `<li><button type="button" class="linkish" data-shipment="${escapeHtml(row.shipment_id)}">${escapeHtml(row.shipment_id)}</button>: ${escapeHtml(row.reason)}</li>`,
-    )
+    .map((row) => {
+      const dist =
+        row.distance_km != null ? ` · ${Number(row.distance_km).toFixed(1)} km` : "";
+      const motive = row.match_reason ? ` · ${reasonLong(row.match_reason)}` : "";
+      const label = evidenceLabel(row);
+      return `<li><button type="button" class="linkish" data-shipment="${escapeHtml(row.shipment_id)}">${escapeHtml(label)}</button>${escapeHtml(dist + motive)}: ${escapeHtml(row.reason)}</li>`;
+    })
     .join("");
   const steps = (summary.recommended_review || [])
     .map((step) => {
@@ -98,7 +108,8 @@ function renderSummary(summary, cacheHit) {
     <header class="modal-head"><h2>${escapeHtml(title)}</h2>
     <span class="badge badge-ai">Generado por IA</span></header>
     <p class="summary-text">${escapeHtml(summary.summary || "")}</p>
-    <h3 class="subhead">Evidencia citada</h3><ul class="plain-list">${evidence}</ul>
+    <h3 class="subhead">Órdenes afectadas citadas (${(summary.evidence || []).length})</h3>
+    <ul class="plain-list evidence-list">${evidence}</ul>
     <h3 class="subhead">Pasos de revisión</h3><ol class="plain-list">${steps}</ol>
     <div class="limitations-box" role="note"><strong>Limitaciones</strong>
     <ul>${limits || "<li>Revisar siempre con la tabla de impacto por regla.</li>"}</ul></div>`;
@@ -112,17 +123,8 @@ function renderSummary(summary, cacheHit) {
   traceEl.textContent = `Modelo: ${summary.model_id || "—"} · Latencia: ${summary.latency_ms ?? "—"} ms · Tokens in/out: ${summary.input_tokens ?? "—"}/${summary.output_tokens ?? "—"} · ${cacheHit ? "desde caché" : "nueva invocación"}`;
 }
 
-async function markReviewedFromModal() {
-  if (!openEventId) return;
-  try {
-    const result = await markEventReviewed(openEventId);
-    if (result) dialog?.close();
-  } catch {
-    /* toast in review.js */
-  }
-}
-
 export function summaryButtonLabel(detail) {
   const s = detail?.summary;
+  if (s?.status === "complete" && s.stale) return "Regenerar resumen";
   return s?.status === "complete" ? "Ver resumen" : "Resumen IA";
 }
