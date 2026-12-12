@@ -27,13 +27,21 @@ def _load_shipments(path: Path) -> list[dict]:
     return shipments
 
 
-def seed(path: Path, table_name: str | None = None) -> tuple[int, int]:
+def seed(
+    path: Path,
+    table_name: str | None = None,
+    *,
+    update_display: bool = False,
+) -> tuple[int, int]:
     store = RouteRiskStore(table_name=table_name) if table_name else RouteRiskStore()
     inserted = 0
     skipped = 0
     for shipment in _load_shipments(path):
         if store.put_shipment_if_absent(shipment):
             inserted += 1
+        elif update_display:
+            store.update_shipment_display(shipment)
+            skipped += 1
         else:
             skipped += 1
     return inserted, skipped
@@ -48,10 +56,19 @@ def main(argv: list[str] | None = None) -> int:
         help="Path to shipments.json",
     )
     parser.add_argument("--table", default=None, help="Override TABLE_NAME env var")
+    parser.add_argument(
+        "--update-display",
+        action="store_true",
+        help="Update order/customer/address on existing SHIPMENT rows",
+    )
     args = parser.parse_args(argv)
 
     try:
-        inserted, skipped = seed(args.file, table_name=args.table)
+        inserted, skipped = seed(
+            args.file,
+            table_name=args.table,
+            update_display=args.update_display,
+        )
     except (OSError, ValueError, TypeError, json.JSONDecodeError, StorageError) as exc:
         print(f"seed failed: {exc}", file=sys.stderr)
         return 1

@@ -46,14 +46,28 @@ def config_js(api_base: str) -> str:
     return f"window.ROUTE_RISK_CONFIG = {body};\n"
 
 
+_EXCLUDE = {"config.js", "config.example.js"}
+
+
+def _web_files() -> list[Path]:
+    files: list[Path] = []
+    for path in sorted(_WEB.rglob("*")):
+        if not path.is_file():
+            continue
+        if path.name in _EXCLUDE:
+            continue
+        files.append(path)
+    if not any(p.name == "index.html" for p in files):
+        raise SystemExit("missing web/index.html")
+    return files
+
+
 def build_zip(dest: Path, api_base: str) -> None:
     cfg = config_js(api_base)
     with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for name in ("index.html", "styles.css", "app.js"):
-            path = _WEB / name
-            if not path.is_file():
-                raise SystemExit(f"missing web file: {path}")
-            zf.write(path, arcname=name)
+        for path in _web_files():
+            arcname = path.relative_to(_WEB).as_posix()
+            zf.write(path, arcname=arcname)
         zf.writestr("config.js", cfg)
 
 

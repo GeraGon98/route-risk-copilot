@@ -12,7 +12,7 @@ SCHEMA_VERSION = 1
 
 
 def event_to_message(event: NormalizedEvent) -> dict[str, Any]:
-    return {
+    payload: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "event_id": event.event_id,
         "source": event.source,
@@ -23,6 +23,11 @@ def event_to_message(event: NormalizedEvent) -> dict[str, Any]:
         "observed_at": event.observed_at.astimezone(UTC).isoformat(),
         "severity": event.severity,
     }
+    if event.magnitude is not None:
+        payload["magnitude"] = event.magnitude
+    if event.place is not None:
+        payload["place"] = event.place
+    return payload
 
 
 def message_body(event: NormalizedEvent) -> str:
@@ -70,6 +75,24 @@ def parse_match_message(raw: str) -> NormalizedEvent:
     if observed_at.tzinfo is None:
         observed_at = observed_at.replace(tzinfo=UTC)
 
+    magnitude_raw = payload.get("magnitude")
+    magnitude: float | None
+    if magnitude_raw is None:
+        magnitude = None
+    elif isinstance(magnitude_raw, (int, float)):
+        magnitude = float(magnitude_raw)
+    else:
+        raise ValueError("magnitude must be a number when present")
+
+    place_raw = payload.get("place")
+    place: str | None
+    if place_raw is None:
+        place = None
+    elif isinstance(place_raw, str):
+        place = place_raw.strip()[:120] or None
+    else:
+        raise ValueError("place must be a string when present")
+
     return NormalizedEvent(
         event_id=event_id,
         source="usgs",
@@ -79,4 +102,6 @@ def parse_match_message(raw: str) -> NormalizedEvent:
         longitude=float(longitude),
         observed_at=observed_at,
         severity=severity,  # type: ignore[arg-type]
+        magnitude=magnitude,
+        place=place,
     )

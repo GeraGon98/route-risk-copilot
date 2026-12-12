@@ -67,6 +67,8 @@ class EventListItem:
     review_status: str
     link_count: int
     ingested_at: str
+    magnitude: float | None = None
+    place: str | None = None
 
 
 def _table_name() -> str:
@@ -182,6 +184,10 @@ class RouteRiskStore:
                 "destination": shipment["destination"],
                 "eta": shipment["eta"],
                 "route_points": shipment.get("route_points", []),
+                "order": shipment.get("order"),
+                "customer_id": shipment.get("customer_id"),
+                "customer_name": shipment.get("customer_name"),
+                "delivery_address": shipment.get("delivery_address"),
             }
         )
         try:
@@ -193,6 +199,62 @@ class RouteRiskStore:
         except ClientError as exc:
             if exc.response["Error"]["Code"] == "ConditionalCheckFailedException":
                 return False
+            raise StorageError(str(exc)) from exc
+
+    def update_shipment_display(self, shipment: dict[str, Any]) -> None:
+        shipment_id = shipment.get("shipment_id")
+        if not isinstance(shipment_id, str):
+            raise TypeError("shipment_id must be a string")
+        try:
+            self._table.update_item(
+                Key={"PK": PK_SHIPMENT, "SK": shipment_id},
+                UpdateExpression=(
+                    "SET #ord = :ord, customer_id = :cid, customer_name = :cname, "
+                    "delivery_address = :addr"
+                ),
+                ConditionExpression="attribute_exists(SK)",
+                ExpressionAttributeNames={"#ord": "order"},
+                ExpressionAttributeValues=prepare_value(
+                    {
+                        ":ord": shipment.get("order"),
+                        ":cid": shipment.get("customer_id"),
+                        ":cname": shipment.get("customer_name"),
+                        ":addr": shipment.get("delivery_address"),
+                    }
+                ),
+            )
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                raise StorageError(f"shipment not found: {shipment_id}") from exc
+            raise StorageError(str(exc)) from exc
+
+    def update_event_labels(
+        self,
+        event_id: str,
+        *,
+        magnitude: float | None,
+        place: str | None,
+    ) -> None:
+        values: dict[str, Any] = {}
+        parts: list[str] = []
+        if magnitude is not None:
+            parts.append("magnitude = :mag")
+            values[":mag"] = to_decimal(magnitude)
+        if place is not None:
+            parts.append("place = :place")
+            values[":place"] = place
+        if not parts:
+            return
+        try:
+            self._table.update_item(
+                Key={"PK": event_pk(event_id), "SK": SK_META},
+                UpdateExpression="SET " + ", ".join(parts),
+                ConditionExpression="attribute_exists(PK)",
+                ExpressionAttributeValues=prepare_value(values),
+            )
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                raise EventNotFoundError(event_id) from exc
             raise StorageError(str(exc)) from exc
 
     def has_event_meta(self, event_id: str) -> bool:
@@ -267,6 +329,10 @@ class RouteRiskStore:
             "GSI1SK": {"S": observed_iso},
             "ttl": {"N": str(ttl)},
         }
+        if event.magnitude is not None:
+            meta_item["magnitude"] = {"N": str(to_decimal(event.magnitude))}
+        if event.place is not None:
+            meta_item["place"] = {"S": event.place}
 
         transact_items: list[dict[str, Any]] = [
             {
@@ -311,37 +377,55 @@ class RouteRiskStore:
                 raise StorageError(f"transaction canceled: {reasons}") from exc
             raise StorageError(str(exc)) from exc
 
-    def list_events(self, limit: int = 50) -> list[EventListItem]:
+    def list_events(self, limit: int = 200) -> list[EventListItem]:
         now = datetime.now(UTC)
-        response = self._table.query(
-            IndexName=GSI1_NAME,
-            KeyConditionExpression="GSI1PK = :pk",
-            ExpressionAttributeValues={":pk": "EVENTS"},
-            ScanIndexForward=False,
-            Limit=limit,
-        )
         events: list[EventListItem] = []
-        for raw in response.get("Items", []):
-            if _is_expired(raw, now):
-                continue
-            if raw.get("SK") != SK_META:
-                continue
-            item = hydrate_item(raw)
-            events.append(
-                EventListItem(
-                    event_id=item["event_id"],
-                    source=item["source"],
-                    source_url=item["source_url"],
-                    event_type=item["event_type"],
-                    severity=item["severity"],
-                    latitude=float(item["latitude"]),
-                    longitude=float(item["longitude"]),
-                    observed_at=item["observed_at"],
-                    review_status=item.get("review_status", "pending"),
-                    link_count=int(item.get("link_count", 0)),
-                    ingested_at=item.get("ingested_at", item["observed_at"]),
+        exclusive_start: dict[str, Any] | None = None
+        page_size = min(100, limit)
+
+        while len(events) < limit:
+            kwargs: dict[str, Any] = {
+                "IndexName": GSI1_NAME,
+                "KeyConditionExpression": "GSI1PK = :pk",
+                "ExpressionAttributeValues": {":pk": "EVENTS"},
+                "ScanIndexForward": False,
+                "Limit": page_size,
+            }
+            if exclusive_start is not None:
+                kwargs["ExclusiveStartKey"] = exclusive_start
+            response = self._table.query(**kwargs)
+            for raw in response.get("Items", []):
+                if len(events) >= limit:
+                    break
+                if _is_expired(raw, now):
+                    continue
+                if raw.get("SK") != SK_META:
+                    continue
+                item = hydrate_item(raw)
+                mag_raw = item.get("magnitude")
+                magnitude = float(mag_raw) if mag_raw is not None else None
+                place_val = item.get("place")
+                place = place_val if isinstance(place_val, str) else None
+                events.append(
+                    EventListItem(
+                        event_id=item["event_id"],
+                        source=item["source"],
+                        source_url=item["source_url"],
+                        event_type=item["event_type"],
+                        severity=item["severity"],
+                        latitude=float(item["latitude"]),
+                        longitude=float(item["longitude"]),
+                        observed_at=item["observed_at"],
+                        review_status=item.get("review_status", "pending"),
+                        link_count=int(item.get("link_count", 0)),
+                        ingested_at=item.get("ingested_at", item["observed_at"]),
+                        magnitude=magnitude,
+                        place=place,
+                    )
                 )
-            )
+            exclusive_start = response.get("LastEvaluatedKey")
+            if not exclusive_start:
+                break
         return events
 
     def get_event_detail(self, event_id: str) -> dict[str, Any]:

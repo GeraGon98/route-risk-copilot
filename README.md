@@ -1,5 +1,7 @@
 # RouteRisk Copilot
 
+**Demo (Amplify):** https://demo.d1imdkeaxdmk0q.amplifyapp.com
+
 Hackathon prototype on AWS: ingest public disruption signals (USGS earthquakes), deterministically link them to **synthetic** shipments, and optionally explain precomputed evidence with Amazon Bedrock.
 
 ## Problem
@@ -8,6 +10,7 @@ Operations teams often learn about external disruptions after routes or orders a
 
 ## Scope (current)
 
+- **Phase 6.5 (operations console):** ES modules under `web/js/`, KPIs + tabs (órdenes/eventos), modales nativos, labels USGS en API/UI; `publish_web.py` empaqueta todo `web/` excepto `config.js`.
 - **Phase 4 (demo UI):** static `web/` on Amplify Hosting (`demo` branch), ZIP publish script, CORS to Amplify origin (`us-east-2`).
 - **Phase 6:** EventBridge Scheduler → Lambda productor (USGS feed 4.5+/24h) → SQS → Lambda matching; DLQ + alarma; `POST /demo/ingest` sigue síncrono.
 - **Phase 3 (AWS):** DynamoDB single-table, `POST /demo/ingest` (`fixture`|`live`), shipments/events APIs, structured logs + saved Insights query.

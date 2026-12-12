@@ -3,101 +3,149 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>RouteRisk Copilot — demo</title>
+    <title>RouteRisk Copilot</title>
+    <meta
+      name="description"
+      content="Consola de demo: alertas USGS cruzadas con órdenes sintéticas y resumen con Amazon Bedrock."
+    />
+    <meta property="og:title" content="RouteRisk Copilot" />
+    <meta
+      property="og:description"
+      content="Demo jurado: impacto de sismos en órdenes activas con reglas v1.0 y resumen IA."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://demo.d1imdkeaxdmk0q.amplifyapp.com" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles.css" />
     <script src="config.js" defer></script>
-    <script src="app.js" defer></script>
+    <script type="module" src="js/main.js"></script>
   </head>
   <body>
-    <header class="site-header">
-      <div>
-        <h1>RouteRisk Copilot</h1>
-        <p class="subtitle">
-          Señales públicas (USGS) vinculadas a embarques sintéticos con reglas
-          deterministas.
-        </p>
+    <header class="topbar">
+      <div class="brand">
+        <svg class="logo" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="6" fill="currentColor" opacity=".15"/>
+          <path fill="currentColor" d="M8 22V10h3.2l4.5 7.2V10H19v12h-3.1l-4.6-7.4V22H8z"/>
+        </svg>
+        <div>
+          <h1>RouteRisk Copilot</h1>
+          <p class="subtitle">Operaciones · alertas USGS × embarques sintéticos</p>
+        </div>
       </div>
-      <div class="badges" aria-label="Avisos de demo">
-        <span class="badge badge-warn">Datos sintéticos</span>
-        <span class="badge">Regla v1.0</span>
+      <div class="topbar-actions">
+        <span id="health-chip" class="chip chip-live">Comprobando API…</span>
+        <span class="chip chip-muted">Datos sintéticos</span>
+        <button type="button" id="ingest-btn" class="btn primary">Simular alerta</button>
       </div>
     </header>
 
-    <p id="banner" class="banner hidden" role="status"></p>
+    <p id="banner" class="banner hidden" role="alert"></p>
 
-    <main class="layout">
-      <section class="panel" aria-labelledby="shipments-heading">
-        <p class="panel-sub" id="shipments-status">Cargando embarques…</p>
-        <div class="panel-head">
-          <h2 id="shipments-heading">Embarques activos</h2>
-          <button type="button" id="refresh-shipments" class="btn secondary">
-            Actualizar
-          </button>
+    <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+    <section class="kpi-row" id="kpi-row" aria-label="Indicadores">
+      <button type="button" class="kpi" data-kpi="active">
+        <span class="kpi-label">Órdenes activas</span>
+        <span class="kpi-value tabular" id="kpi-active">—</span>
+      </button>
+      <button type="button" class="kpi" data-kpi="affected">
+        <span class="kpi-label">Órdenes afectadas</span>
+        <span class="kpi-value tabular" id="kpi-affected">—</span>
+      </button>
+      <button type="button" class="kpi" data-kpi="events">
+        <span class="kpi-label">Eventos con impacto</span>
+        <span class="kpi-value tabular" id="kpi-events">—</span>
+      </button>
+      <button type="button" class="kpi" data-kpi="pending">
+        <span class="kpi-label">Pendientes de revisión</span>
+        <span class="kpi-value tabular" id="kpi-pending">—</span>
+      </button>
+    </section>
+
+    <div
+      class="tabs"
+      id="main-tabs"
+      role="tablist"
+      aria-label="Secciones"
+    >
+      <button type="button" role="tab" data-tab="ordenes" aria-selected="false" id="tab-ordenes">
+        Órdenes
+      </button>
+      <button type="button" role="tab" data-tab="eventos" aria-selected="true" id="tab-eventos">
+        Eventos
+      </button>
+    </div>
+
+    <main class="app-main">
+      <section id="panel-ordenes" class="panel hidden" role="tabpanel" aria-labelledby="tab-ordenes">
+        <div class="toolbar">
+          <input type="search" id="order-search" placeholder="Buscar orden, embarque, cliente…" aria-label="Buscar" />
+          <div class="seg" role="group" aria-label="Filtro órdenes">
+            <button type="button" data-order-filter="all" aria-pressed="true">Todas</button>
+            <button type="button" data-order-filter="affected" aria-pressed="false">Afectadas</button>
+            <button type="button" data-order-filter="in_transit" aria-pressed="false">En tránsito</button>
+            <button type="button" data-order-filter="scheduled" aria-pressed="false">Programadas</button>
+          </div>
         </div>
-        <div class="table-wrap">
-          <table>
+        <p id="orders-status" class="muted tiny"></p>
+        <div class="table-wrap table-tall">
+          <table id="orders-table">
             <thead>
               <tr>
-                <th scope="col">ID</th>
-                <th scope="col">Estado</th>
-                <th scope="col">ETA</th>
+                <th scope="col" data-sort="order">Orden</th>
+                <th scope="col">Embarque</th>
+                <th scope="col" data-sort="customer">Cliente</th>
                 <th scope="col">Destino</th>
+                <th scope="col">Estado</th>
+                <th scope="col" data-sort="eta">ETA</th>
+                <th scope="col">Afectada por</th>
               </tr>
             </thead>
-            <tbody id="shipments-body"></tbody>
+            <tbody id="orders-body"></tbody>
           </table>
         </div>
       </section>
 
-      <section class="panel" aria-labelledby="events-heading">
-        <div class="panel-head">
-          <h2 id="events-heading">Eventos ingeridos</h2>
-          <button type="button" id="ingest-btn" class="btn primary">
-            Ingerir alerta (grabada)
-          </button>
-        </div>
-        <p id="ingest-status" class="panel-sub"></p>
-        <ul id="events-list" class="event-list"></ul>
-        <p id="events-empty" class="empty hidden">Aún no hay eventos. Usa el botón de ingesta.</p>
-      </section>
-
-      <section
-        class="panel panel-detail hidden"
-        id="detail-panel"
-        aria-labelledby="detail-heading"
-      >
-        <div class="panel-head">
-          <h2 id="detail-heading">Detalle del evento</h2>
-          <div class="detail-actions">
-            <button type="button" id="summary-btn" class="btn secondary">
-              Generar resumen
-            </button>
-            <button type="button" id="review-btn" class="btn primary">
-              Marcar revisada
-            </button>
+      <section id="panel-eventos" class="panel events-layout" role="tabpanel" aria-labelledby="tab-eventos">
+        <div class="events-toolbar">
+          <div class="seg" role="group" aria-label="Filtro eventos">
+            <button type="button" data-event-filter="all" aria-pressed="false">Todas</button>
+            <button type="button" data-event-filter="impact" aria-pressed="true">Con impacto</button>
+            <button type="button" data-event-filter="pending" aria-pressed="false">Pendientes</button>
           </div>
+          <label class="sort-label">
+            Orden
+            <select id="event-sort">
+              <option value="recent">Más recientes</option>
+              <option value="links">Más órdenes afectadas</option>
+              <option value="severity">Mayor severidad</option>
+            </select>
+          </label>
         </div>
-        <p id="summary-status" class="panel-sub"></p>
-        <div id="detail-meta" class="detail-meta"></div>
-        <h3 class="evidence-title">
-          Evidencia
-          <span class="badge badge-muted">Calculado por regla</span>
-        </h3>
-        <ul id="links-list" class="links-list"></ul>
-        <div id="summary-panel" class="summary-panel hidden" aria-live="polite">
-          <h3 class="evidence-title">
-            Resumen
-            <span class="badge badge-ai">Generado por IA</span>
-          </h3>
-          <p id="summary-text" class="summary-text"></p>
-          <h4 class="summary-subhead">Evidencia citada</h4>
-          <ul id="summary-evidence" class="links-list"></ul>
-          <h4 class="summary-subhead">Pasos de revisión sugeridos</h4>
-          <ul id="summary-review" class="links-list"></ul>
-          <h4 class="summary-subhead">Limitaciones</h4>
-          <ul id="summary-limits" class="links-list limits-list"></ul>
+        <div class="events-split">
+          <form class="events-list-pane" aria-label="Lista de eventos" onsubmit="return false">
+            <div id="events-cards" class="events-cards"></div>
+            <p id="events-empty" class="empty hidden">No hay eventos con este filtro.</p>
+          </form>
+          <article id="event-detail" class="event-detail-pane" aria-live="polite"></article>
         </div>
       </section>
     </main>
+
+    <dialog id="summary-dialog" class="modal">
+      <div id="summary-dialog-body" class="modal-body"></div>
+      <p id="summary-dialog-trace" class="trace muted tiny"></p>
+      <div class="modal-footer">
+        <button type="button" id="summary-close" class="btn secondary">Cerrar</button>
+        <button type="button" id="summary-mark-reviewed" class="btn primary">Marcar revisada</button>
+      </div>
+    </dialog>
+
+    <dialog id="order-dialog" class="modal">
+      <div id="order-dialog-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" id="order-dialog-close" class="btn primary">Cerrar</button>
+      </div>
+    </dialog>
   </body>
 </html>

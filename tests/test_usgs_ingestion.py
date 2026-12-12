@@ -15,6 +15,8 @@ def test_normalize_minto_fixture() -> None:
     assert event.latitude == pytest.approx(65.228)
     assert event.longitude == pytest.approx(-149.4)
     assert event.observed_at.year == 2026
+    assert event.magnitude == pytest.approx(5.2)
+    assert "Minto" in (event.place or "")
 
 
 def test_normalize_query_sample_collection() -> None:

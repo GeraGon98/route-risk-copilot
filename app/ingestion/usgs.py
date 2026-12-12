@@ -24,6 +24,8 @@ class NormalizedEvent:
     longitude: float
     observed_at: datetime
     severity: Severity
+    magnitude: float | None = None
+    place: str | None = None
 
 
 _MAG_ORDER: dict[Severity, int] = {"low": 0, "medium": 1, "high": 2, "critical": 3}
@@ -68,6 +70,15 @@ def _parse_point_coordinates(coords: Any) -> tuple[float, float]:
     if lon < -180 or lon > 180:
         raise UsgsParseError("longitude out of range")
     return lat, lon
+
+
+def _optional_place(raw: Any) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    trimmed = raw.strip()
+    if not trimmed:
+        return None
+    return trimmed[:120]
 
 
 def _observed_at_from_ms(time_ms: Any) -> datetime:
@@ -116,6 +127,8 @@ def normalize_feature(feature: dict[str, Any]) -> NormalizedEvent:
             raise UsgsParseError(f"unsupported PAGER alert: {alert!r}")
         severity = _max_severity(severity, pager)
 
+    place = _optional_place(properties.get("place"))
+
     return NormalizedEvent(
         event_id=f"usgs#{raw_id}",
         source="usgs",
@@ -125,6 +138,8 @@ def normalize_feature(feature: dict[str, Any]) -> NormalizedEvent:
         longitude=longitude,
         observed_at=observed_at,
         severity=severity,
+        magnitude=mag,
+        place=place,
     )
 
 
