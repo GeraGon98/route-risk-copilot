@@ -68,16 +68,35 @@
       >
         <div class="panel-head">
           <h2 id="detail-heading">Detalle del evento</h2>
-          <button type="button" id="review-btn" class="btn primary">
-            Marcar revisada
-          </button>
+          <div class="detail-actions">
+            <button type="button" id="summary-btn" class="btn secondary">
+              Generar resumen
+            </button>
+            <button type="button" id="review-btn" class="btn primary">
+              Marcar revisada
+            </button>
+          </div>
         </div>
+        <p id="summary-status" class="panel-sub"></p>
         <div id="detail-meta" class="detail-meta"></div>
         <h3 class="evidence-title">
           Evidencia
           <span class="badge badge-muted">Calculado por regla</span>
         </h3>
         <ul id="links-list" class="links-list"></ul>
+        <div id="summary-panel" class="summary-panel hidden" aria-live="polite">
+          <h3 class="evidence-title">
+            Resumen
+            <span class="badge badge-ai">Generado por IA</span>
+          </h3>
+          <p id="summary-text" class="summary-text"></p>
+          <h4 class="summary-subhead">Evidencia citada</h4>
+          <ul id="summary-evidence" class="links-list"></ul>
+          <h4 class="summary-subhead">Pasos de revisión sugeridos</h4>
+          <ul id="summary-review" class="links-list"></ul>
+          <h4 class="summary-subhead">Limitaciones</h4>
+          <ul id="summary-limits" class="links-list limits-list"></ul>
+        </div>
       </section>
     </main>
   </body>

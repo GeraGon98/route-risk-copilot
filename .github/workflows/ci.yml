@@ -18,6 +18,8 @@ jobs:
         run: uv sync --locked
       - name: Ruff
         run: uv run --locked ruff check .
+      - name: Build Lambda ARM64 bundle
+        run: uv run --locked python scripts/build_lambda_bundle.py
       - name: Lambda bundle (imports + fixture)
         run: uv run --locked python scripts/verify_lambda_bundle.py
       - name: Pytest

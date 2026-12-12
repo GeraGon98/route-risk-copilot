@@ -28,12 +28,33 @@ const els = {
   detailMeta: /** @type {HTMLElement} */ (document.getElementById("detail-meta")),
   linksList: /** @type {HTMLElement} */ (document.getElementById("links-list")),
   reviewBtn: /** @type {HTMLButtonElement} */ (document.getElementById("review-btn")),
+  summaryBtn: /** @type {HTMLButtonElement} */ (
+    document.getElementById("summary-btn")
+  ),
+  summaryStatus: /** @type {HTMLElement} */ (
+    document.getElementById("summary-status")
+  ),
+  summaryPanel: /** @type {HTMLElement} */ (
+    document.getElementById("summary-panel")
+  ),
+  summaryText: /** @type {HTMLElement} */ (document.getElementById("summary-text")),
+  summaryEvidence: /** @type {HTMLElement} */ (
+    document.getElementById("summary-evidence")
+  ),
+  summaryReview: /** @type {HTMLElement} */ (
+    document.getElementById("summary-review")
+  ),
+  summaryLimits: /** @type {HTMLElement} */ (
+    document.getElementById("summary-limits")
+  ),
 };
 
 /** @type {string | null} */
 let selectedEventId = null;
 /** @type {object | null} */
 let currentDetail = null;
+/** @type {string | null} */
+let summaryRequestEventId = null;
 let busy = false;
 
 function configError() {
@@ -48,6 +69,7 @@ function disableActions() {
   els.ingestBtn.disabled = true;
   els.refreshShipments.disabled = true;
   els.reviewBtn.disabled = true;
+  els.summaryBtn.disabled = true;
 }
 
 function showBanner(message, isError) {
@@ -131,6 +153,8 @@ function setBusy(on) {
   } else {
     els.reviewBtn.disabled = on;
   }
+  const links = currentDetail?.links?.length || 0;
+  els.summaryBtn.disabled = on || links === 0;
 }
 
 async function loadShipments() {
@@ -219,6 +243,107 @@ function renderDetail(payload) {
   } else {
     els.reviewBtn.disabled = busy;
     els.reviewBtn.textContent = "Marcar revisada";
+  }
+
+  els.summaryBtn.disabled = busy || links.length === 0;
+  if (links.length === 0) {
+    els.summaryStatus.textContent =
+      "No hay enlaces calculados: no hay evidencia que resumir.";
+    clearSummaryPanel();
+  } else {
+    els.summaryStatus.textContent = "";
+  }
+
+  if (payload.summary && summaryRequestEventId === null) {
+    renderSummaryBlock(payload.summary, false);
+  } else if (summaryRequestEventId !== ev.event_id) {
+    clearSummaryPanel();
+  }
+}
+
+function clearSummaryPanel() {
+  els.summaryPanel.classList.add("hidden");
+  els.summaryText.textContent = "";
+  els.summaryEvidence.replaceChildren();
+  els.summaryReview.replaceChildren();
+  els.summaryLimits.replaceChildren();
+}
+
+/**
+ * @param {object} summary
+ * @param {boolean} fromPost
+ */
+function renderSummaryBlock(summary, fromPost) {
+  els.summaryPanel.classList.remove("hidden");
+  els.summaryText.textContent = summary.summary || "";
+  els.summaryEvidence.replaceChildren();
+  for (const row of summary.evidence || []) {
+    const li = document.createElement("li");
+    li.textContent = `${row.shipment_id}: ${row.reason}`;
+    els.summaryEvidence.appendChild(li);
+  }
+  els.summaryReview.replaceChildren();
+  for (const step of summary.recommended_review || []) {
+    const li = document.createElement("li");
+    li.textContent = step;
+    els.summaryReview.appendChild(li);
+  }
+  els.summaryLimits.replaceChildren();
+  for (const limit of summary.limitations || []) {
+    const li = document.createElement("li");
+    li.textContent = limit;
+    els.summaryLimits.appendChild(li);
+  }
+  if (fromPost) {
+    els.summaryStatus.textContent = "Resumen generado (revisa las limitaciones arriba).";
+  }
+}
+
+async function generateSummary() {
+  if (!currentDetail?.event?.event_id) return;
+  const eventId = currentDetail.event.event_id;
+  const links = currentDetail.links || [];
+  if (links.length === 0) {
+    els.summaryStatus.textContent =
+      "No hay evidencia que resumir para este evento.";
+    return;
+  }
+  summaryRequestEventId = eventId;
+  setBusy(true);
+  els.summaryStatus.textContent = "Generando resumen con Bedrock…";
+  try {
+    const result = await api(
+      `/events/${encodeURIComponent(eventId)}/summary`,
+      { method: "POST", body: "{}" },
+    );
+    if (summaryRequestEventId !== eventId) return;
+    renderSummaryBlock(result.summary, true);
+    currentDetail = { ...currentDetail, summary: result.summary };
+    if (result.cache_hit) {
+      els.summaryStatus.textContent = "Resumen desde caché (sin nueva invocación).";
+    }
+  } catch (err) {
+    if (summaryRequestEventId !== eventId) return;
+  // @ts-expect-error loose
+    const status = err?.status;
+  // @ts-expect-error loose
+    const body = err?.body || {};
+    if (status === 429) {
+      els.summaryStatus.textContent = "Límite diario de resúmenes alcanzado.";
+    } else if (status === 409) {
+      els.summaryStatus.textContent = "Otro proceso genera el resumen; reintenta en unos segundos.";
+    } else if (status === 400 && body.error === "no_links") {
+      els.summaryStatus.textContent = "No hay evidencia que resumir.";
+    } else {
+      els.summaryStatus.textContent =
+        "No se pudo generar un resumen válido. La evidencia por regla sigue disponible.";
+    }
+    clearSummaryPanel();
+  } finally {
+    if (summaryRequestEventId === eventId) {
+      summaryRequestEventId = null;
+    }
+    setBusy(false);
   }
 }
 
@@ -317,6 +442,7 @@ async function init() {
     }
   });
   els.reviewBtn.addEventListener("click", () => markReviewed());
+  els.summaryBtn.addEventListener("click", () => generateSummary());
 
   setBusy(true);
   try {

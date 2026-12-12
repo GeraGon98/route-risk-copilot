@@ -1,0 +1,1 @@
+"""Bedrock summarization (P1) — evidence already computed by rules."""

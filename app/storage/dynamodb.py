@@ -12,13 +12,16 @@ from botocore.exceptions import ClientError
 
 from app.ingestion.usgs import NormalizedEvent
 from app.matching.rule import MatchLink
-from app.storage.serialize import hydrate_item, prepare_value, to_decimal
+from app.storage.serialize import hydrate_item, prepare_value, to_decimal, to_dynamo_item
 
 PK_SHIPMENT = "SHIPMENT"
+PK_CONFIG = "CONFIG"
 GSI1_NAME = "GSI1"
 SK_META = "META"
 MAX_TRANSACT_ITEMS = 100
 DEFAULT_TTL_DAYS = 30
+DEFAULT_BEDROCK_DAILY_LIMIT = 40
+DEFAULT_RESERVATION_SECONDS = 90
 
 
 class StorageError(Exception):
@@ -27,6 +30,18 @@ class StorageError(Exception):
 
 class EventNotFoundError(Exception):
     """No event META for this id."""
+
+
+class QuotaExceededError(Exception):
+    """Bedrock daily invocation cap reached."""
+
+
+class SummaryInProgressError(Exception):
+    """Another request holds the summary reservation."""
+
+
+class SummaryRaceError(Exception):
+    """Reservation lost while saving summary."""
 
 
 class TransactionTooLargeError(ValueError):
@@ -80,9 +95,43 @@ def link_sk(shipment_id: str) -> str:
     return f"LINK#{shipment_id}"
 
 
+def summary_sk(rule_version: str) -> str:
+    return f"SUMMARY#{rule_version}"
+
+
+def summary_reserve_sk(rule_version: str) -> str:
+    return f"SUMMARY#{rule_version}#RESERVE"
+
+
+def bedrock_quota_sk(day: datetime) -> str:
+    return f"BEDROCK#{day.astimezone(UTC).date().isoformat()}"
+
+
 def _ttl_epoch(anchor: datetime) -> int:
     expires = anchor + timedelta(days=_ttl_days())
     return int(expires.timestamp())
+
+
+def _bedrock_daily_limit() -> int:
+    raw = os.environ.get("BEDROCK_DAILY_INVOCATION_LIMIT", str(DEFAULT_BEDROCK_DAILY_LIMIT)).strip()
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise StorageError("BEDROCK_DAILY_INVOCATION_LIMIT must be an integer") from exc
+    if value < 1:
+        raise StorageError("BEDROCK_DAILY_INVOCATION_LIMIT must be >= 1")
+    return value
+
+
+def _reservation_seconds() -> int:
+    raw = os.environ.get("BEDROCK_RESERVATION_SECONDS", str(DEFAULT_RESERVATION_SECONDS)).strip()
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise StorageError("BEDROCK_RESERVATION_SECONDS must be an integer") from exc
+    if value < 10:
+        raise StorageError("BEDROCK_RESERVATION_SECONDS must be >= 10")
+    return value
 
 
 def _is_expired(item: dict[str, Any], now: datetime) -> bool:
@@ -294,7 +343,7 @@ class RouteRiskStore:
         )
         meta: dict[str, Any] | None = None
         links: list[dict[str, Any]] = []
-        summary: dict[str, Any] | None = None
+        summaries_by_sk: dict[str, dict[str, Any]] = {}
 
         for raw in response.get("Items", []):
             if _is_expired(raw, now):
@@ -304,16 +353,21 @@ class RouteRiskStore:
                 meta = hydrate_item(raw)
             elif isinstance(sk, str) and sk.startswith("LINK#"):
                 links.append(hydrate_item(raw))
-            elif isinstance(sk, str) and sk.startswith("SUMMARY#"):
-                summary = hydrate_item(raw)
+            elif isinstance(sk, str) and sk.startswith("SUMMARY#") and "#RESERVE" not in sk:
+                summaries_by_sk[sk] = hydrate_item(raw)
 
         if meta is None:
             raise EventNotFoundError(event_id)
 
         links.sort(key=lambda row: row["shipment_id"])
         payload: dict[str, Any] = {"event": meta, "links": links}
-        if summary is not None:
-            payload["summary"] = summary
+        rule_versions = {str(row.get("rule_version", "")) for row in links}
+        rule_versions.discard("")
+        if len(rule_versions) == 1:
+            sk = summary_sk(next(iter(rule_versions)))
+            candidate = summaries_by_sk.get(sk)
+            if candidate and candidate.get("status") == "complete":
+                payload["summary"] = candidate
         return payload
 
     def mark_reviewed(self, event_id: str) -> dict[str, Any]:
@@ -335,4 +389,192 @@ class RouteRiskStore:
         item = response.get("Attributes") or {}
         if _is_expired(item, now):
             raise EventNotFoundError(event_id)
+        return hydrate_item(item)
+
+    def get_completed_summary(self, event_id: str, rule_version: str) -> dict[str, Any] | None:
+        response = self._table.get_item(
+            Key={"PK": event_pk(event_id), "SK": summary_sk(rule_version)},
+            ConsistentRead=True,
+        )
+        item = response.get("Item")
+        if not item:
+            return None
+        hydrated = hydrate_item(item)
+        if hydrated.get("status") != "complete":
+            return None
+        if _is_expired(item, datetime.now(UTC)):
+            return None
+        return hydrated
+
+    def try_acquire_summary_reservation(
+        self,
+        event_id: str,
+        rule_version: str,
+        holder_id: str,
+    ) -> bool:
+        now = datetime.now(UTC)
+        expires = now + timedelta(seconds=_reservation_seconds())
+        pk = event_pk(event_id)
+        reserve_sk = summary_reserve_sk(rule_version)
+
+        existing = self.get_completed_summary(event_id, rule_version)
+        if existing is not None:
+            return False
+
+        reserve_item: dict[str, Any] = prepare_value(
+            {
+                "PK": pk,
+                "SK": reserve_sk,
+                "holder_id": holder_id,
+                "expires_at": expires.isoformat(),
+                "ttl": int(expires.timestamp()) + 60,
+            }
+        )
+        try:
+            self._table.put_item(
+                Item=reserve_item,
+                ConditionExpression="attribute_not_exists(SK)",
+            )
+            return True
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise StorageError(str(exc)) from exc
+
+        response = self._table.get_item(Key={"PK": pk, "SK": reserve_sk}, ConsistentRead=True)
+        current = response.get("Item")
+        if not current:
+            return False
+        hydrated = hydrate_item(current)
+        exp_raw = hydrated.get("expires_at")
+        if isinstance(exp_raw, str):
+            try:
+                exp_dt = datetime.fromisoformat(exp_raw)
+            except ValueError:
+                exp_dt = now - timedelta(seconds=1)
+        else:
+            exp_dt = now - timedelta(seconds=1)
+        if exp_dt > now:
+            return hydrated.get("holder_id") == holder_id
+
+        try:
+            self._table.delete_item(
+                Key={"PK": pk, "SK": reserve_sk},
+                ConditionExpression="expires_at < :now",
+                ExpressionAttributeValues={":now": now.isoformat()},
+            )
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise StorageError(str(exc)) from exc
+            return False
+
+        try:
+            self._table.put_item(
+                Item=reserve_item,
+                ConditionExpression="attribute_not_exists(SK)",
+            )
+            return True
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise StorageError(str(exc)) from exc
+
+    def release_summary_reservation(
+        self,
+        event_id: str,
+        rule_version: str,
+        holder_id: str,
+    ) -> None:
+        try:
+            self._table.delete_item(
+                Key={"PK": event_pk(event_id), "SK": summary_reserve_sk(rule_version)},
+                ConditionExpression="holder_id = :holder",
+                ExpressionAttributeValues={":holder": holder_id},
+            )
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return
+            raise StorageError(str(exc)) from exc
+
+    def reserve_bedrock_quota(self) -> int:
+        now = datetime.now(UTC)
+        limit = _bedrock_daily_limit()
+        key = {"PK": PK_CONFIG, "SK": bedrock_quota_sk(now)}
+        try:
+            response = self._table.update_item(
+                Key=key,
+                UpdateExpression="SET #c = if_not_exists(#c, :zero) + :one",
+                ConditionExpression="attribute_not_exists(#c) OR #c < :limit",
+                ExpressionAttributeNames={"#c": "count"},
+                ExpressionAttributeValues={":zero": 0, ":one": 1, ":limit": limit},
+                ReturnValues="UPDATED_NEW",
+            )
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                raise QuotaExceededError() from exc
+            raise StorageError(str(exc)) from exc
+        attrs = response.get("Attributes") or {}
+        return int(attrs.get("count", 0))
+
+    def save_completed_summary(
+        self,
+        event_id: str,
+        rule_version: str,
+        *,
+        summary_fields: dict[str, Any],
+        model_id: str,
+        prompt_version: str,
+        latency_ms: int,
+        input_tokens: int,
+        output_tokens: int,
+        created_at: datetime,
+        holder_id: str,
+    ) -> dict[str, Any]:
+        pk = event_pk(event_id)
+        now_iso = created_at.astimezone(UTC).isoformat()
+        ttl_anchor = created_at
+        item: dict[str, Any] = {
+            "PK": pk,
+            "SK": summary_sk(rule_version),
+            "status": "complete",
+            "rule_version": rule_version,
+            "model_id": model_id,
+            "prompt_version": prompt_version,
+            "latency_ms": latency_ms,
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "created_at": now_iso,
+            "ttl": _ttl_epoch(ttl_anchor),
+            **summary_fields,
+        }
+        transact = [
+            {
+                "Put": {
+                    "TableName": self.table_name,
+                    "Item": to_dynamo_item(item),
+                    "ConditionExpression": "attribute_not_exists(SK)",
+                }
+            },
+            {
+                "Delete": {
+                    "TableName": self.table_name,
+                    "Key": {
+                        "PK": {"S": pk},
+                        "SK": {"S": summary_reserve_sk(rule_version)},
+                    },
+                    "ConditionExpression": "holder_id = :holder",
+                    "ExpressionAttributeValues": {":holder": {"S": holder_id}},
+                },
+            },
+        ]
+
+        try:
+            self._client.transact_write_items(TransactItems=transact)
+        except ClientError as exc:
+            code = exc.response["Error"]["Code"]
+            if code == "TransactionCanceledException":
+                existing = self.get_completed_summary(event_id, rule_version)
+                if existing is not None:
+                    return existing
+                raise SummaryRaceError(event_id) from exc
+            raise StorageError(str(exc)) from exc
         return hydrate_item(item)

@@ -5,6 +5,10 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
+from boto3.dynamodb.types import TypeSerializer
+
+_SERIALIZER = TypeSerializer()
+
 
 def to_decimal(value: Any) -> Decimal:
     if isinstance(value, bool):
@@ -38,6 +42,12 @@ def prepare_value(value: Any) -> Any:
     if isinstance(value, list):
         return [prepare_value(item) for item in value]
     return value
+
+
+def to_dynamo_item(item: dict[str, Any]) -> dict[str, Any]:
+    """Low-level DynamoDB AttributeValue map for transact_write_items."""
+    prepared = prepare_value(item)
+    return {key: _SERIALIZER.serialize(value) for key, value in prepared.items()}
 
 
 def hydrate_item(item: dict[str, Any]) -> dict[str, Any]:

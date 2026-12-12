@@ -1,0 +1,17 @@
+{
+  "modelId": "us.amazon.nova-micro-v1:0",
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "text": "Respond with valid JSON only, no markdown: {\"severity\":\"medium\",\"summary\":\"Synthetic alert near Minto affects shipments.\",\"evidence\":[{\"shipment_id\":\"SHP-1001\",\"reason\":\"Route point within alert radius\"}],\"recommended_review\":[\"Confirm carrier status\"],\"limitations\":[\"Synthetic shipment data only\"]}"
+        }
+      ]
+    }
+  ],
+  "inferenceConfig": {
+    "maxTokens": 256,
+    "temperature": 0
+  }
+}

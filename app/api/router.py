@@ -14,9 +14,16 @@ from app.ingestion.usgs_fetch import UsgsFetchError
 from app.matching.config import RULE_VERSION
 from app.storage.dynamodb import (
     EventNotFoundError,
+    QuotaExceededError,
     RouteRiskStore,
     StorageError,
+    SummaryInProgressError,
     TransactionTooLargeError,
+)
+from app.summarization.service import (
+    NoLinksError,
+    SummaryGenerationError,
+    generate_event_summary,
 )
 
 SERVICE_NAME = "route-risk-copilot"
@@ -128,6 +135,51 @@ def handler(event: dict[str, Any], context: object) -> dict[str, Any]:
             return _json_response(404, {"error": "not_found"})
         _log("get_event", event, event_id=event_id, links=len(detail.get("links", [])))
         return _json_response(200, detail)
+
+    if method == "POST" and path.endswith("/summary") and path.startswith("/events/"):
+        store = RouteRiskStore()
+        event_id = _validate_event_id(_path_id(event))
+        if event_id is None:
+            return _json_response(400, {"error": "invalid_event_id"})
+        try:
+            outcome = generate_event_summary(
+                store,
+                event_id,
+                request_id=_request_id(event),
+            )
+        except EventNotFoundError:
+            return _json_response(404, {"error": "not_found"})
+        except NoLinksError:
+            return _json_response(400, {"error": "no_links"})
+        except QuotaExceededError:
+            return _json_response(429, {"error": "bedrock_daily_quota"})
+        except SummaryInProgressError:
+            return _json_response(409, {"error": "summary_in_progress", "retryable": True})
+        except SummaryGenerationError as exc:
+            _log(
+                "summary_failed",
+                event,
+                event_id=event_id,
+                reason=str(exc),
+                validation=str(getattr(exc, "__cause__", "")) or None,
+            )
+            return _json_response(502, {"error": "summary_failed"})
+        except StorageError as exc:
+            return _json_response(500, {"error": "storage_error", "message": str(exc)})
+        _log(
+            "summary",
+            event,
+            event_id=event_id,
+            cache_hit=outcome.cache_hit,
+            model_id=outcome.body.get("model_id"),
+            latency_ms=outcome.body.get("latency_ms"),
+            input_tokens=outcome.body.get("input_tokens"),
+            output_tokens=outcome.body.get("output_tokens"),
+        )
+        return _json_response(
+            200,
+            {"cache_hit": outcome.cache_hit, "summary": outcome.body},
+        )
 
     if method == "POST" and path.endswith("/review") and path.startswith("/events/"):
         store = RouteRiskStore()
