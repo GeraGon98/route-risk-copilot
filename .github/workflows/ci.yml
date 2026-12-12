@@ -11,12 +11,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v5
         with:
-          python-version: "3.12"
-      - name: Install dev dependencies
-        run: pip install -e ".[dev]"
+          enable-cache: true
+      - name: Sync locked dependencies
+        run: uv sync --locked
       - name: Ruff
-        run: ruff check .
+        run: uv run --locked ruff check .
       - name: Pytest
-        run: pytest
+        run: uv run --locked pytest

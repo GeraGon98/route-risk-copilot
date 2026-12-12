@@ -39,4 +39,6 @@ Thumbs.db
 
 # Local tools
 .uv/
-.python-version
+
+# CDK synth output (also under infrastructure/)
+cdk.out/
