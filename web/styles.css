@@ -490,6 +490,7 @@ th {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
+  align-items: flex-start;
   gap: var(--space-3);
   margin-bottom: var(--space-3);
 }
@@ -497,7 +498,15 @@ th {
 .detail-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
   gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.detail-actions .btn {
+  height: auto;
+  align-self: center;
 }
 
 .meta-grid {
