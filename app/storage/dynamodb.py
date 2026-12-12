@@ -96,12 +96,20 @@ def _is_expired(item: dict[str, Any], now: datetime) -> bool:
     return ttl_int <= int(now.timestamp())
 
 
+def _aws_region() -> str:
+    return (
+        os.environ.get("AWS_REGION", "").strip()
+        or os.environ.get("AWS_DEFAULT_REGION", "").strip()
+        or "us-east-2"
+    )
+
+
 def _client():
-    return boto3.client("dynamodb")
+    return boto3.client("dynamodb", region_name=_aws_region())
 
 
 def _dynamo_resource():
-    return boto3.resource("dynamodb")
+    return boto3.resource("dynamodb", region_name=_aws_region())
 
 
 class RouteRiskStore:

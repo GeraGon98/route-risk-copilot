@@ -13,6 +13,7 @@ TABLE_NAME = "route-risk-test"
 def dynamodb_table(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("TABLE_NAME", TABLE_NAME)
     monkeypatch.setenv("TTL_DAYS", "30")
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-2")
     with mock_aws():
         client = boto3.client("dynamodb", region_name="us-east-2")
         client.create_table(
