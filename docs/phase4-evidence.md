@@ -18,22 +18,18 @@
 - CORS en API desplegada hoy: **sin** `OPTIONS` útil hasta `cdk deploy` con origen Amplify.
 - Sesión CLI `hackathon-cf` expirada en agente → **no** se ejecutó `cdk deploy` ni `publish_web.py` en este turno.
 
-## Qué falta para L4 (validación usuario)
+## L4 navegador (validación usuario, 2026-12-12)
 
-1. `aws login` con perfil `hackathon-cf`.
-2. `cd infrastructure` → `npx cdk diff RouteRiskCopilot` (confirmar solo Amplify + CORS + asset Lambda).
-3. `npm run deploy`.
-4. `uv run python scripts/publish_web.py` → anotar **WebUrl** real.
-5. Navegador: demo **dos veces** (<3 min c/u): ingesta → 9 enlaces → USGS → revisada → recarga persiste → 2.ª ingesta = duplicado.
-6. Opcional local: `CORS_ALLOW_ORIGIN=http://127.0.0.1:8080` al deploy + servidor estático.
+- Deploy + `publish_web.py`; demo en **WebUrl** Amplify.
+- Guion §4: embarques → ingesta fixture → 9 enlaces Minto → fuente USGS → revisada → recarga; 2.ª ingesta duplicado.
 
 ## Decisión P0 → P1
 
-**Propuesta:** cerrar **P0 funcional** tras L4; iniciar **P1 Bedrock** solo si la demo en Amplify es estable dos corridas seguidas.
+**Decisión:** P0 funcional cerrado; seguir a **P1 Bedrock** (ver `PLAN.md`).
 
-## Tiempos demo (rellenar tras ensayo)
+## Tiempos demo (§4, &lt;3 min)
 
-| Corrida | Inicio | Fin | Notas |
-| --- | --- | --- | --- |
-| 1 | | | |
-| 2 | | | |
+| Corrida | Duración | Notas |
+| --- | --- | --- |
+| 1 | **1:13** | Manual, flujo completo |
+| 2 | **0:36** | Segunda corrida con pasos ya automatizados / más rápida |
