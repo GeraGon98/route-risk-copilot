@@ -43,9 +43,17 @@
   align-items: start;
 }
 
+.em-layout > * {
+  min-width: 0;
+}
+
 @media (max-width: 860px) {
   .em-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .em-tag {
+    white-space: normal;
   }
 }
 
