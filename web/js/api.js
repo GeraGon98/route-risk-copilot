@@ -7,7 +7,7 @@ export function apiBase() {
 }
 
 export function fixtureEventId() {
-  return cfg?.fixtureEventId || "usgs#aka2026yltogv";
+  return cfg?.fixtureEventId || "";
 }
 
 /**

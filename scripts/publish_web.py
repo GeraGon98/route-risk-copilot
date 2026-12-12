@@ -14,7 +14,6 @@ from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[1]
 _WEB = _ROOT / "web"
-_FIXTURE_EVENT_ID = "usgs#aka2026yltogv"
 def _run(args: list[str], *, profile: str, region: str) -> str:
     cmd = ["aws", *args, "--profile", profile, "--region", region, "--output", "json"]
     result = subprocess.run(cmd, capture_output=True, text=True, check=False)
@@ -41,7 +40,7 @@ def stack_outputs(stack_name: str, profile: str, region: str) -> dict[str, str]:
 
 
 def config_js(api_base: str) -> str:
-    payload = {"apiBase": api_base.rstrip("/"), "fixtureEventId": _FIXTURE_EVENT_ID}
+    payload = {"apiBase": api_base.rstrip("/")}
     body = json.dumps(payload, indent=2)
     return f"window.ROUTE_RISK_CONFIG = {body};\n"
 

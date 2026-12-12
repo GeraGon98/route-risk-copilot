@@ -12,12 +12,15 @@ _ROOT = Path(__file__).resolve().parents[1]
 def test_shipments_regenerate_is_stable() -> None:
     path = _ROOT / "data" / "synthetic" / "shipments.json"
     committed = path.read_text(encoding="utf-8")
+    payload = json.loads(committed)
+    total = int(payload.get("shipment_count", len(payload["shipments"])))
     regenerated = json.dumps(
         {
             "synthetic": True,
             "seed": 42,
-            "reference_observed_at": json.loads(committed)["reference_observed_at"],
-            "shipments": generate_shipments(42),
+            "shipment_count": total,
+            "reference_observed_at": payload["reference_observed_at"],
+            "shipments": generate_shipments(42, total=total),
         },
         indent=2,
         sort_keys=True,

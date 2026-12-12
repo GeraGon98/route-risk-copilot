@@ -1,4 +1,4 @@
-import { api, cfg, fetchEventDetailsBatched, fixtureEventId } from "./api.js";
+import { api, cfg, fetchEventDetailsBatched } from "./api.js";
 import { mountEvents, selectEventPublic } from "./events.js";
 import { mountOrders } from "./orders.js";
 import { initSummaryModal } from "./summary.js";
@@ -99,12 +99,15 @@ async function runIngest() {
   try {
     const stats = await api("/demo/ingest", {
       method: "POST",
-      body: JSON.stringify({ mode: "fixture" }),
+      body: JSON.stringify({ mode: "live" }),
     });
     if (stats.events_duplicate > 0) toast("Duplicado: se muestra evidencia existente.");
     else toast(`Ingesta OK: ${stats.links_created} enlaces.`);
     await reloadCore();
-    selectEventPublic(fixtureEventId());
+    const top = [...state.events]
+      .filter((e) => e.link_count > 0)
+      .sort((a, b) => b.link_count - a.link_count || b.observed_at.localeCompare(a.observed_at))[0];
+    if (top) selectEventPublic(top.event_id);
     setBanner("", false);
   } catch (err) {
     const message =

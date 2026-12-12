@@ -9,6 +9,7 @@ from unittest.mock import patch
 from app.api import router
 from app.ingestion.usgs_fetch import UsgsFetchError
 from scripts.seed_shipments import seed
+from tests.demo_data import active_shipment_count, minto_fixture_link_count
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SHIPMENTS = _ROOT / "data" / "synthetic" / "shipments.json"
@@ -80,7 +81,7 @@ def test_fixture_ingest_via_http(dynamodb_table: str) -> None:
     )
     assert result["statusCode"] == 200
     body = json.loads(result["body"])
-    assert body["links_created"] == 9
+    assert body["links_created"] == minto_fixture_link_count()
 
     detail = router.handler(
         _http_event("GET", f"/events/{EVENT_ID}", path_id=EVENT_ID),
@@ -88,7 +89,7 @@ def test_fixture_ingest_via_http(dynamodb_table: str) -> None:
     )
     payload = json.loads(detail["body"])
     assert payload["event"]["event_id"] == EVENT_ID
-    assert len(payload["links"]) == 9
+    assert len(payload["links"]) == minto_fixture_link_count()
     first = payload["links"][0]
     assert "match_reason" in first
     assert "distance_km" in first
@@ -99,7 +100,7 @@ def test_list_shipments_active_count(dynamodb_table: str) -> None:
     result = router.handler(_http_event("GET", "/shipments"), None)
     body = json.loads(result["body"])
     assert result["statusCode"] == 200
-    assert body["count"] == 22
+    assert body["count"] == active_shipment_count()
 
 
 def test_live_source_failure_no_partial_writes(dynamodb_table: str) -> None:
@@ -134,7 +135,7 @@ def test_list_events_after_minto_ingest(dynamodb_table: str) -> None:
     assert body["count"] == 1
     row = body["events"][0]
     assert row["event_id"] == EVENT_ID
-    assert row["link_count"] == 9
+    assert row["link_count"] == minto_fixture_link_count()
     assert row["review_status"] == "pending"
     assert "source_url" in row
 
@@ -143,7 +144,7 @@ def test_list_events_after_minto_ingest(dynamodb_table: str) -> None:
         None,
     )
     links = json.loads(detail["body"])["links"]
-    assert len(links) == 9
+    assert len(links) == minto_fixture_link_count()
 
 
 def test_duplicate_fixture_ingest_no_extra_links(dynamodb_table: str) -> None:
@@ -152,7 +153,7 @@ def test_duplicate_fixture_ingest_no_extra_links(dynamodb_table: str) -> None:
         _http_event("POST", "/demo/ingest", body={"mode": "fixture"}),
         None,
     )
-    assert json.loads(first["body"])["links_created"] == 9
+    assert json.loads(first["body"])["links_created"] == minto_fixture_link_count()
     second = router.handler(
         _http_event("POST", "/demo/ingest", body={"mode": "fixture"}),
         None,
@@ -164,7 +165,7 @@ def test_duplicate_fixture_ingest_no_extra_links(dynamodb_table: str) -> None:
 
     listed = json.loads(router.handler(_http_event("GET", "/events"), None)["body"])
     assert listed["count"] == 1
-    assert listed["events"][0]["link_count"] == 9
+    assert listed["events"][0]["link_count"] == minto_fixture_link_count()
 
 
 def test_review_persisted_on_get(dynamodb_table: str) -> None:

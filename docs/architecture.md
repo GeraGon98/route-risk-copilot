@@ -31,7 +31,7 @@ flowchart LR
 
 ## Flujo demo (Minto)
 
-1. UI lista **22 embarques activos** (`in_transit` / `scheduled`) ya cargados con `seed_shipments.py`.
+1. UI lista embarques activos (`in_transit` / `scheduled`) cargados con `seed_shipments.py` (demo sintética ~150).
 2. **Ingerir alerta** → `POST /demo/ingest` con `fixture` (GeoJSON grabado de Minto, AK).
 3. Matching v1 crea **9 enlaces** a embarques dentro del radio según severidad y ventana ETA.
 4. Detalle muestra distancia, motivo (`ORIGIN_IN_RADIUS`, etc.), `rule_version` y enlace USGS.

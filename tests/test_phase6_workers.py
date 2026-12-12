@@ -18,6 +18,7 @@ from app.workers import match as match_worker
 from app.workers.messages import message_body
 from moto import mock_aws
 from scripts.seed_shipments import seed
+from tests.demo_data import minto_fixture_link_count, shipment_file_rows
 from tests.conftest import TABLE_NAME
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -40,7 +41,7 @@ def _seed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TTL_DAYS", "30")
     monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-2")
     inserted, skipped = seed(_SHIPMENTS, table_name=TABLE_NAME)
-    assert inserted == 25 and skipped == 0
+    assert inserted == shipment_file_rows() and skipped == 0
 
 
 def _sqs_queue(monkeypatch: pytest.MonkeyPatch) -> str:
@@ -174,7 +175,7 @@ def test_match_batch_valid_invalid_and_transient(
     assert out2["batchItemFailures"] == []
     store = RouteRiskStore()
     assert store.has_event_meta(EVENT_ID)
-    assert len(store.get_event_detail(EVENT_ID)["links"]) == 9
+    assert len(store.get_event_detail(EVENT_ID)["links"]) == minto_fixture_link_count()
 
 
 def test_duplicate_delivery_is_success(monkeypatch: pytest.MonkeyPatch, phase6_env: None) -> None:
@@ -184,12 +185,14 @@ def test_duplicate_delivery_is_success(monkeypatch: pytest.MonkeyPatch, phase6_e
     body = message_body(normalize_feature(json.loads(_FIXTURE.read_text(encoding="utf-8"))))
     out = match_worker.handler({"Records": [{"messageId": "dup", "body": body}]}, None)
     assert out["batchItemFailures"] == []
-    assert len(RouteRiskStore().get_event_detail(EVENT_ID)["links"]) == 9
+    assert len(RouteRiskStore().get_event_detail(EVENT_ID)["links"]) == minto_fixture_link_count()
 
 
 def test_concurrent_match_only_one_write(monkeypatch: pytest.MonkeyPatch, phase6_env: None) -> None:
     _seed(monkeypatch)
     body = message_body(normalize_feature(json.loads(_FIXTURE.read_text(encoding="utf-8"))))
+    first = match_worker.handler({"Records": [{"messageId": "m-first", "body": body}]}, None)
+    assert first["batchItemFailures"] == []
 
     def _once(_: int) -> list[dict[str, str]]:
         return match_worker.handler(
@@ -200,9 +203,8 @@ def test_concurrent_match_only_one_write(monkeypatch: pytest.MonkeyPatch, phase6
     with ThreadPoolExecutor(max_workers=4) as pool:
         failures = list(pool.map(_once, range(4)))
 
-    # Moto can surface one transient transact error under parallel writers; DynamoDB stays consistent.
-    assert sum(len(f) for f in failures) <= 1
-    assert len(RouteRiskStore().get_event_detail(EVENT_ID)["links"]) == 9
+    assert sum(len(f) for f in failures) == 0
+    assert len(RouteRiskStore().get_event_detail(EVENT_ID)["links"]) == minto_fixture_link_count()
 
 
 def test_p0_p1_ingest_and_summary_unchanged(monkeypatch: pytest.MonkeyPatch, phase6_env: None) -> None:
@@ -214,7 +216,7 @@ def test_p0_p1_ingest_and_summary_unchanged(monkeypatch: pytest.MonkeyPatch, pha
     assert ingest_resp["statusCode"] == 200
     payload = json.loads(ingest_resp["body"])
     assert payload["events_ingested"] == 1
-    assert payload["links_created"] == 9
+    assert payload["links_created"] == minto_fixture_link_count()
 
     dup_resp = router.handler(
         _http_event("POST", "/demo/ingest", body={"mode": "fixture"}),

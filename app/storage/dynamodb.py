@@ -11,7 +11,8 @@ import boto3
 from botocore.exceptions import ClientError
 
 from app.ingestion.usgs import NormalizedEvent
-from app.matching.rule import MatchLink
+from app.matching.config import DEFAULT_CONFIG
+from app.matching.rule import MatchLink, match_event
 from app.storage.serialize import hydrate_item, prepare_value, to_decimal, to_dynamo_item
 
 PK_SHIPMENT = "SHIPMENT"
@@ -170,11 +171,12 @@ class RouteRiskStore:
         self._table = self._resource.Table(self.table_name)
         self._client = _client()
 
-    def put_shipment_if_absent(self, shipment: dict[str, Any]) -> bool:
+    @staticmethod
+    def _shipment_item(shipment: dict[str, Any]) -> dict[str, Any]:
         shipment_id = shipment.get("shipment_id")
         if not isinstance(shipment_id, str):
             raise TypeError("shipment_id must be a string")
-        item: dict[str, Any] = prepare_value(
+        return prepare_value(
             {
                 "PK": PK_SHIPMENT,
                 "SK": shipment_id,
@@ -190,6 +192,15 @@ class RouteRiskStore:
                 "delivery_address": shipment.get("delivery_address"),
             }
         )
+
+    def put_shipment(self, shipment: dict[str, Any]) -> None:
+        try:
+            self._table.put_item(Item=self._shipment_item(shipment))
+        except ClientError as exc:
+            raise StorageError(str(exc)) from exc
+
+    def put_shipment_if_absent(self, shipment: dict[str, Any]) -> bool:
+        item = self._shipment_item(shipment)
         try:
             self._table.put_item(
                 Item=item,
@@ -464,6 +475,101 @@ class RouteRiskStore:
             if candidate and candidate.get("status") == "complete":
                 payload["summary"] = candidate
         return payload
+
+    def delete_event(self, event_id: str) -> int:
+        pk = event_pk(event_id)
+        deleted = 0
+        exclusive_start: dict[str, Any] | None = None
+        while True:
+            kwargs: dict[str, Any] = {
+                "KeyConditionExpression": "PK = :pk",
+                "ExpressionAttributeValues": {":pk": pk},
+            }
+            if exclusive_start is not None:
+                kwargs["ExclusiveStartKey"] = exclusive_start
+            response = self._table.query(**kwargs)
+            for raw in response.get("Items", []):
+                sk = raw.get("SK")
+                if not sk:
+                    continue
+                self._table.delete_item(Key={"PK": pk, "SK": sk})
+                deleted += 1
+            exclusive_start = response.get("LastEvaluatedKey")
+            if exclusive_start is None:
+                break
+        return deleted
+
+    @staticmethod
+    def _normalized_from_meta(meta: dict[str, Any]) -> NormalizedEvent:
+        observed_raw = meta.get("observed_at")
+        if not isinstance(observed_raw, str):
+            raise StorageError("event meta missing observed_at")
+        observed_at = datetime.fromisoformat(observed_raw.replace("Z", "+00:00"))
+        if observed_at.tzinfo is None:
+            observed_at = observed_at.replace(tzinfo=UTC)
+        mag_raw = meta.get("magnitude")
+        magnitude = float(mag_raw) if mag_raw is not None else None
+        place_val = meta.get("place")
+        place = place_val if isinstance(place_val, str) else None
+        severity = meta.get("severity")
+        if severity not in ("low", "medium", "high", "critical"):
+            raise StorageError(f"invalid severity on event meta: {severity!r}")
+        return NormalizedEvent(
+            event_id=str(meta["event_id"]),
+            source="usgs",
+            source_url=str(meta["source_url"]),
+            event_type="earthquake",
+            latitude=float(meta["latitude"]),
+            longitude=float(meta["longitude"]),
+            observed_at=observed_at,
+            severity=severity,  # type: ignore[arg-type]
+            magnitude=magnitude,
+            place=place,
+        )
+
+    def reconcile_event_links(self, event_id: str, *, calculated_at: datetime | None = None) -> int:
+        """Replace LINK items for one event from current active shipments (demo backfill)."""
+        detail = self.get_event_detail(event_id)
+        meta = detail["event"]
+        event = self._normalized_from_meta(meta)
+        at = calculated_at or datetime.now(UTC)
+        ingested_raw = meta.get("ingested_at") or meta["observed_at"]
+        if not isinstance(ingested_raw, str):
+            raise StorageError("event meta missing ingested_at")
+        ingested_at = datetime.fromisoformat(ingested_raw.replace("Z", "+00:00"))
+        if ingested_at.tzinfo is None:
+            ingested_at = ingested_at.replace(tzinfo=UTC)
+
+        shipments = self.list_active_shipments(DEFAULT_CONFIG.active_statuses)
+        links = match_event(event, shipments, DEFAULT_CONFIG, at)
+        ttl = _ttl_epoch(ingested_at)
+        pk = event_pk(event_id)
+        created_iso = at.astimezone(UTC).isoformat()
+
+        for link in links:
+            item: dict[str, Any] = {
+                "PK": pk,
+                "SK": link_sk(link.shipment_id),
+                "event_id": link.event_id,
+                "shipment_id": link.shipment_id,
+                "distance_km": link.distance_km,
+                "match_reason": link.match_reason,
+                "rule_version": link.rule_version,
+                "created_at": created_iso,
+                "ttl": ttl,
+            }
+            self._table.put_item(Item=prepare_value(item))
+
+        try:
+            self._table.update_item(
+                Key={"PK": pk, "SK": SK_META},
+                UpdateExpression="SET link_count = :c",
+                ExpressionAttributeValues={":c": len(links)},
+                ConditionExpression="attribute_exists(PK)",
+            )
+        except ClientError as exc:
+            raise StorageError(str(exc)) from exc
+        return len(links)
 
     def mark_reviewed(self, event_id: str) -> dict[str, Any]:
         pk = event_pk(event_id)

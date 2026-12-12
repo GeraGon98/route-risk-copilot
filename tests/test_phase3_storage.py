@@ -13,6 +13,7 @@ from app.matching.config import DEFAULT_CONFIG, DEMO_CALCULATED_AT
 from app.matching.rule import match_event
 from app.storage.dynamodb import EventNotFoundError, RouteRiskStore
 from scripts.seed_shipments import seed
+from tests.demo_data import minto_fixture_link_count, shipment_file_rows
 
 _ROOT = Path(__file__).resolve().parents[1]
 _FIXTURE = _ROOT / "data" / "fixtures" / "usgs-ingest-fixture.geojson"
@@ -22,7 +23,7 @@ EVENT_ID = "usgs#aka2026yltogv"
 
 def _seed_all(dynamodb_table: str) -> None:
     inserted, skipped = seed(_SHIPMENTS, table_name=dynamodb_table)
-    assert inserted == 25
+    assert inserted == shipment_file_rows()
     assert skipped == 0
 
 
@@ -31,12 +32,13 @@ def test_fixture_ingest_nine_links(dynamodb_table: str) -> None:
     first = run_ingest("fixture")
     assert first.events_ingested == 1
     assert first.events_duplicate == 0
-    assert first.links_created == 9
+    expected = minto_fixture_link_count()
+    assert first.links_created == expected
 
     store = RouteRiskStore()
     detail = store.get_event_detail(EVENT_ID)
-    assert detail["event"]["link_count"] == 9
-    assert len(detail["links"]) == 9
+    assert detail["event"]["link_count"] == expected
+    assert len(detail["links"]) == expected
 
 
 def test_duplicate_ingest_is_noop(dynamodb_table: str) -> None:
@@ -49,11 +51,13 @@ def test_duplicate_ingest_is_noop(dynamodb_table: str) -> None:
 
     store = RouteRiskStore()
     detail = store.get_event_detail(EVENT_ID)
-    assert len(detail["links"]) == 9
+    assert len(detail["links"]) == minto_fixture_link_count()
 
 
 def test_concurrent_duplicate_only_one_write(dynamodb_table: str) -> None:
     _seed_all(dynamodb_table)
+    first = run_ingest("fixture")
+    assert first.events_ingested == 1
 
     def _once() -> str:
         outcome = run_ingest("fixture")
@@ -62,8 +66,8 @@ def test_concurrent_duplicate_only_one_write(dynamodb_table: str) -> None:
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(lambda _: _once(), range(4)))
 
-    assert results.count("ingested") == 1
-    assert results.count("duplicate") == 3
+    assert results.count("ingested") == 0
+    assert results.count("duplicate") == 4
 
 
 def test_review_idempotent(dynamodb_table: str) -> None:

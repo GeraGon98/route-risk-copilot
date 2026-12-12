@@ -110,7 +110,7 @@ cd ..
 uv run python scripts/publish_web.py --profile hackathon-cf --region us-east-2
 ```
 
-Abre el output `WebUrl`. Guion: ver 22 embarques activos → **Ingerir alerta (grabada)** → detalle Minto con 9 enlaces y enlace USGS → **Marcar revisada** → recargar (persiste). Segunda ingesta debe mostrar duplicado sin enlaces nuevos.
+Abre el output `WebUrl`. Guion: ver la lista de embarques activos (demo ~150 cargados) → **Ingerir alerta (grabada)** → detalle Minto con enlaces y enlace USGS → **Marcar revisada** → recargar (persiste). Segunda ingesta debe mostrar duplicado sin enlaces nuevos.
 
 Republicar solo la UI: repetir `publish_web.py` (no hace falta redesplegar la API).
 

@@ -32,11 +32,16 @@ def seed(
     table_name: str | None = None,
     *,
     update_display: bool = False,
+    replace_existing: bool = False,
 ) -> tuple[int, int]:
     store = RouteRiskStore(table_name=table_name) if table_name else RouteRiskStore()
     inserted = 0
     skipped = 0
     for shipment in _load_shipments(path):
+        if replace_existing:
+            store.put_shipment(shipment)
+            inserted += 1
+            continue
         if store.put_shipment_if_absent(shipment):
             inserted += 1
         elif update_display:
@@ -61,6 +66,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Update order/customer/address on existing SHIPMENT rows",
     )
+    parser.add_argument(
+        "--replace-existing",
+        action="store_true",
+        help="Overwrite SHIPMENT rows (origin, destination, eta, status, order fields)",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -68,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
             args.file,
             table_name=args.table,
             update_display=args.update_display,
+            replace_existing=args.replace_existing,
         )
     except (OSError, ValueError, TypeError, json.JSONDecodeError, StorageError) as exc:
         print(f"seed failed: {exc}", file=sys.stderr)

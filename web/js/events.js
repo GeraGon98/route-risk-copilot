@@ -53,7 +53,7 @@ function renderList() {
       <span class="chip-row">
         <span class="chip">${escapeHtml(impact)}</span>
         <span class="chip chip-${ev.review_status === "reviewed" ? "ok" : "warn"}">${reviewLabel(ev.review_status)}</span>
-        ${ev.event_id === fixtureEventId() ? '<span class="chip">Grabado</span>' : ""}
+        ${fixtureEventId() && ev.event_id === fixtureEventId() ? '<span class="chip">Grabado</span>' : ""}
       </span>`;
     card.addEventListener("click", () => selectEvent(ev.event_id));
     list.appendChild(card);
