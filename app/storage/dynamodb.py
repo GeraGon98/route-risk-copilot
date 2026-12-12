@@ -559,6 +559,66 @@ class RouteRiskStore:
                 break
         return deleted
 
+    def reset_event_resolution_state(
+        self,
+        event_id: str,
+        *,
+        include_summary: bool = False,
+        reset_review_status: bool = True,
+    ) -> dict[str, int]:
+        """Remove DECISION#, RESOLUTION_SUGGEST#, optional SUMMARY#, and reopen review."""
+        pk = event_pk(event_id)
+        try:
+            self.get_event_detail(event_id)
+        except EventNotFoundError as exc:
+            raise StorageError(f"event not found: {event_id}") from exc
+
+        counts = {
+            "decisions_deleted": 0,
+            "resolution_rows_deleted": 0,
+            "summaries_deleted": 0,
+            "review_reset": 0,
+        }
+        exclusive_start: dict[str, Any] | None = None
+        while True:
+            kwargs: dict[str, Any] = {
+                "KeyConditionExpression": "PK = :pk",
+                "ExpressionAttributeValues": {":pk": pk},
+            }
+            if exclusive_start is not None:
+                kwargs["ExclusiveStartKey"] = exclusive_start
+            response = self._table.query(**kwargs)
+            for raw in response.get("Items", []):
+                sk = raw.get("SK")
+                if not isinstance(sk, str):
+                    continue
+                if sk.startswith("DECISION#"):
+                    self._table.delete_item(Key={"PK": pk, "SK": sk})
+                    counts["decisions_deleted"] += 1
+                elif sk.startswith("RESOLUTION_SUGGEST#"):
+                    self._table.delete_item(Key={"PK": pk, "SK": sk})
+                    counts["resolution_rows_deleted"] += 1
+                elif include_summary and sk.startswith("SUMMARY#"):
+                    self._table.delete_item(Key={"PK": pk, "SK": sk})
+                    counts["summaries_deleted"] += 1
+            exclusive_start = response.get("LastEvaluatedKey")
+            if exclusive_start is None:
+                break
+
+        if reset_review_status:
+            try:
+                self._table.update_item(
+                    Key={"PK": pk, "SK": SK_META},
+                    UpdateExpression="SET review_status = :status",
+                    ConditionExpression="attribute_exists(PK)",
+                    ExpressionAttributeValues={":status": "pending"},
+                )
+                counts["review_reset"] = 1
+            except ClientError as exc:
+                raise StorageError(str(exc)) from exc
+
+        return counts
+
     @staticmethod
     def _normalized_from_meta(meta: dict[str, Any]) -> NormalizedEvent:
         observed_raw = meta.get("observed_at")

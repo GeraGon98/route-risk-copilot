@@ -246,6 +246,40 @@ def test_resolution_cache_fingerprint(dynamodb_table: str, monkeypatch: pytest.M
     assert detail["resolutions"].get("stale") is False
 
 
+def test_reset_event_resolution_state(dynamodb_table: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BEDROCK_MODEL_ID", "us.amazon.nova-micro-v1:0")
+    store = RouteRiskStore(table_name=dynamodb_table)
+    link_ids = _ingest_minto(store)
+    with patch(
+        "app.resolution.service.invoke_resolution",
+        _mock_resolution(_valid_resolution_json(link_ids)),
+    ):
+        router.handler(
+            _http_event(
+                "POST",
+                f"/events/{EVENT_ID}/resolutions/suggest",
+                path_id=EVENT_ID,
+            ),
+            None,
+        )
+    store.save_decision(
+        EVENT_ID,
+        shipment_id=link_ids[0],
+        chosen_action="delay_shipment",
+        suggested_action="delay_shipment",
+        operator_note="demo",
+    )
+    store.mark_reviewed(EVENT_ID)
+
+    counts = store.reset_event_resolution_state(EVENT_ID)
+    assert counts["decisions_deleted"] >= 1
+    assert counts["resolution_rows_deleted"] >= 1
+    detail = store.get_event_detail(EVENT_ID)
+    assert detail["decisions"] == []
+    assert detail["resolutions"] is None
+    assert detail["event"]["review_status"] == "pending"
+
+
 def test_decision_requires_link(dynamodb_table: str) -> None:
     store = RouteRiskStore(table_name=dynamodb_table)
     _ingest_minto(store)
