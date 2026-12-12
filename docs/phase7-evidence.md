@@ -4,7 +4,7 @@
 
 - **CloudWatch:** dashboard privado `RouteRisk-Operations` (constructo `OperationsDashboard`) — ventana inicial 8 h.
 - **CI:** `npm run build` + `cdk synth --strict` (cuenta ficticia, `us-east-2`) tras el bundle; `node --check` en cada `web/js/*.js`; job **gitleaks** aparte (v8.24.2 + SHA-256 fijado, historial completo, `--redact`).
-- **UI (opcional):** panel **Mapa del evento** (`<details>`, cerrado por defecto) en detalle de Eventos; `event-map.js` + `event-map.css`.
+- **UI (opcional):** botón **Ver mapa** en el detalle de Eventos abre un modal (`#map-dialog`): mapa base Natural Earth (costa, lagos, ríos, fronteras, carreteras, poblados), proyección con proporciones corregidas, escala, retícula, mapa de ubicación y punto más cercano al epicentro. Lista de órdenes de más a menos afectada (menor distancia primero). `event-map.js` + `event-map.css`; datos en `web/js/basemap-data.js` (carga diferida, ~168 KB) generados con `uv run --no-project --with shapely python scripts/build_basemap.py`.
 
 ## Comandos locales (agente)
 
@@ -48,7 +48,7 @@ tar -xzf gitleaks.tar.gz gitleaks && chmod +x gitleaks
 
 ## Recorrido demo (sin credenciales)
 
-Misma base que Fase 6.5 más: Eventos → Minto → desplegar **Mapa del evento** → orden con menor distancia y motivo → **Resumen IA**. Captura sugerida para vídeo: mapa con etiqueta «Ruta ilustrativa · datos sintéticos».
+Misma base que Fase 6.5 más: Eventos → Minto → **Ver mapa** → orden con menor distancia y motivo → cerrar → **Resumen IA**. Validado localmente: Minto (ORD-0002 a 0.0 km, ORD-0009 por punto de ruta), Adak (cruza el antimeridiano), evento sin enlaces (solo epicentro) y ancho móvil (una columna). Captura sugerida para vídeo: mapa con etiqueta «Ruta ilustrativa · datos sintéticos».
 
 ## Widgets (referencia)
 

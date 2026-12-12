@@ -12,10 +12,7 @@ import { openSummaryModal, summaryButtonLabel } from "./summary.js";
 import { state, subscribe, notify, syncHash } from "./store.js";
 import { destLine as shipDest, statusLabel as stLabel } from "./format.js";
 import { toast } from "./ui.js";
-import { renderEventMap } from "./event-map.js";
-
-/** @type {string | undefined} */
-let mapSelectedShipmentId;
+import { openEventMap } from "./event-map.js";
 
 function filteredEvents() {
   let rows = [...state.events];
@@ -64,7 +61,6 @@ function renderList() {
 }
 
 function selectEvent(eventId) {
-  mapSelectedShipmentId = undefined;
   state.selectedEventId = eventId;
   syncHash();
   renderList();
@@ -125,6 +121,7 @@ function renderDetail() {
       ${ev.place ? `<p class="muted">${escapeHtml(ev.place)}</p>` : ""}
       <span class="pill pill-${ev.severity}">${escapeHtml(ev.severity)}</span></div>
       <div class="detail-actions">
+        <button type="button" id="ev-map-btn" class="btn secondary">Ver mapa</button>
         <button type="button" id="ev-summary-btn" class="btn secondary" ${canSummary ? "" : "disabled"}>${summaryLabel}</button>
         <button type="button" id="ev-review-btn" class="btn primary" ${ev.review_status === "reviewed" ? "disabled" : ""}>Marcar revisada</button>
       </div>
@@ -138,10 +135,6 @@ function renderDetail() {
     </dl>
     <h3>Órdenes afectadas (${links.length})</h3>
     <p class="muted tiny">Calculado por regla v1.0</p>
-    <details class="event-map-disclosure">
-      <summary>Mapa del evento</summary>
-      <div id="event-map-host" class="event-map-host"></div>
-    </details>
     ${
       links.length
         ? `<div class="table-wrap table-tall"><table>
@@ -165,21 +158,13 @@ function renderDetail() {
   });
   document.getElementById("ev-review-btn")?.addEventListener("click", () => markReviewed(id));
 
-  const mapHost = document.getElementById("event-map-host");
-  if (mapHost) {
-    renderEventMap(
-      mapHost,
-      {
-        event: ev,
-        links,
-        shipments: state.shipments,
-        selectedShipmentId: mapSelectedShipmentId,
-      },
-      (id) => {
-        mapSelectedShipmentId = id;
-      },
-    );
-  }
+  const mapBtn = document.getElementById("ev-map-btn");
+  mapBtn?.addEventListener("click", async () => {
+    const det = state.eventDetails.get(id) || (await ensureDetail(id));
+    if (mapBtn instanceof HTMLElement) {
+      openEventMap({ event: ev, links: det?.links || [], shipments: state.shipments, opener: mapBtn });
+    }
+  });
 }
 
 async function markReviewed(eventId) {

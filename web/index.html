@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="event-map.css" />
     <script src="config.js" defer></script>
-    <script type="module" src="js/main.js"></script>
+    <script type="module" src="js/main.js?v=20261212"></script>
   </head>
   <body>
     <header class="topbar">
@@ -139,6 +139,13 @@
       <div class="modal-footer">
         <button type="button" id="summary-close" class="btn secondary">Cerrar</button>
         <button type="button" id="summary-mark-reviewed" class="btn primary">Marcar revisada</button>
+      </div>
+    </dialog>
+
+    <dialog id="map-dialog" class="modal map-modal" aria-labelledby="map-dialog-title">
+      <div id="map-dialog-body" class="map-modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" id="map-dialog-close" class="btn primary">Cerrar</button>
       </div>
     </dialog>
 
