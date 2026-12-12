@@ -21,7 +21,7 @@ def _parse_until(text: str) -> datetime:
     if len(text) == 10:
         parsed = datetime.fromisoformat(f"{text}T23:59:59+00:00")
     else:
-        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(text)
     return parsed.astimezone(UTC)
 
 

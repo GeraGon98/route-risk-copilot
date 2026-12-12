@@ -504,7 +504,7 @@ class RouteRiskStore:
         observed_raw = meta.get("observed_at")
         if not isinstance(observed_raw, str):
             raise StorageError("event meta missing observed_at")
-        observed_at = datetime.fromisoformat(observed_raw.replace("Z", "+00:00"))
+        observed_at = datetime.fromisoformat(observed_raw)
         if observed_at.tzinfo is None:
             observed_at = observed_at.replace(tzinfo=UTC)
         mag_raw = meta.get("magnitude")
@@ -536,7 +536,7 @@ class RouteRiskStore:
         ingested_raw = meta.get("ingested_at") or meta["observed_at"]
         if not isinstance(ingested_raw, str):
             raise StorageError("event meta missing ingested_at")
-        ingested_at = datetime.fromisoformat(ingested_raw.replace("Z", "+00:00"))
+        ingested_at = datetime.fromisoformat(ingested_raw)
         if ingested_at.tzinfo is None:
             ingested_at = ingested_at.replace(tzinfo=UTC)
 

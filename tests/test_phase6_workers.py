@@ -18,8 +18,8 @@ from app.workers import match as match_worker
 from app.workers.messages import message_body
 from moto import mock_aws
 from scripts.seed_shipments import seed
-from tests.demo_data import minto_fixture_link_count, shipment_file_rows
 from tests.conftest import TABLE_NAME
+from tests.demo_data import minto_fixture_link_count, shipment_file_rows
 
 _ROOT = Path(__file__).resolve().parents[1]
 _FIXTURE = _ROOT / "data" / "fixtures" / "usgs-ingest-fixture.geojson"

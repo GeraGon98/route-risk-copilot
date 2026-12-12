@@ -51,7 +51,7 @@ def _point(lat: float, lon: float) -> dict[str, float]:
 
 
 def _parse_dt(iso: str) -> datetime:
-    return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(UTC)
+    return datetime.fromisoformat(iso).astimezone(UTC)
 
 
 def _load_event_anchors() -> list[dict[str, Any]]:
@@ -149,13 +149,6 @@ def generate_shipments(seed: int = 42, *, total: int = DEFAULT_DEMO_SHIPMENT_COU
         raise ValueError("total must be at least 25 (fixed demo rows)")
     rng = random.Random(seed)
     base = MINTO_OBSERVED_AT
-    corridor = [
-        ("Minto", 65.15, -149.35),
-        ("Fairbanks", 64.838, -147.716),
-        ("Nenana", 64.564, -149.094),
-        ("Healy", 63.867, -148.982),
-        ("Tok", 63.337, -142.987),
-    ]
     remote = [
         ("Seattle", 47.606, -122.332),
         ("Chicago", 41.878, -87.63),
