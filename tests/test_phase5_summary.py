@@ -14,7 +14,8 @@ from app.matching.config import DEFAULT_CONFIG, DEMO_CALCULATED_AT
 from app.matching.rule import match_event
 from app.storage.dynamodb import RouteRiskStore, bedrock_quota_sk
 from app.summarization.client import ConverseResult
-from app.summarization.prompt import build_model_input
+from app.summarization.prompt import PROMPT_VERSION, build_model_input
+from app.summarization.stale import summary_record_is_stale
 from app.summarization.validate import SummaryValidationError, validate_summary_text
 from scripts.seed_shipments import seed
 
@@ -70,6 +71,29 @@ def _ingest_minto(store: RouteRiskStore) -> list[str]:
     links = match_event(event, shipments, DEFAULT_CONFIG, DEMO_CALCULATED_AT)
     store.save_event_with_links(event, links, datetime.now(UTC))
     return [link.shipment_id for link in links]
+
+
+def test_summary_record_stale_without_event_context() -> None:
+    links = [
+        {
+            "shipment_id": "SHP-1",
+            "distance_km": 1.0,
+            "match_reason": "ORIGIN_IN_RADIUS",
+            "rule_version": "v1.0",
+        }
+    ]
+    record = {
+        "prompt_version": PROMPT_VERSION,
+        "fingerprint": "deadbeef",
+        "event_context": "",
+        "status": "complete",
+    }
+    assert summary_record_is_stale(
+        record,
+        rule_version="v1.0",
+        severity="medium",
+        links=links,
+    )
 
 
 def test_prompt_excludes_source_narrative() -> None:

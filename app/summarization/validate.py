@@ -18,6 +18,9 @@ _LIMITATION_LEAK_MARKERS = (
     "output_schema",
     "json object",
     "shipment_id values outside",
+    "ids permitidos",
+    "lista de ids",
+    "lista de id",
 )
 _DEFAULT_LIMITATIONS = (
     "Datos sintéticos de demo; no reflejan condiciones reales de ruta ni infraestructura.",

@@ -14,6 +14,38 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from app.summarization.prompt import build_model_input, system_message
 
+_TOOL_NAME = "submit_event_summary"
+
+_TOOL_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "severity": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
+        "event_context": {"type": "string"},
+        "summary": {"type": "string"},
+        "evidence": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "shipment_id": {"type": "string"},
+                    "reason": {"type": "string"},
+                },
+                "required": ["shipment_id", "reason"],
+            },
+        },
+        "recommended_review": {"type": "array", "items": {"type": "string"}},
+        "limitations": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": [
+        "severity",
+        "event_context",
+        "summary",
+        "evidence",
+        "recommended_review",
+        "limitations",
+    ],
+}
+
 
 class BedrockInvokeError(Exception):
     """Bedrock call failed."""
@@ -154,4 +186,14 @@ def invoke_summary(
         rule_version,
         radius_km=radius_km,
     )
-    return converse(system_message(), user_text, profile="summary", temperature=0)
+    return converse(
+        system_message(),
+        user_text,
+        profile="summary",
+        temperature=0,
+        tool={
+            "name": _TOOL_NAME,
+            "description": "Entrega el resumen del evento y el impacto en cada embarque enlazado.",
+            "schema": _TOOL_SCHEMA,
+        },
+    )

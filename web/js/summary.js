@@ -33,7 +33,7 @@ export async function openSummaryModal(ev, detail, openerBtn) {
   dialog.showModal();
 
   const cached = detail.summary;
-  if (cached?.status === "complete" && !cached.stale) {
+  if (cached?.status === "complete" && !cached.stale && cached.event_context) {
     renderSummary(cached, true);
     return;
   }

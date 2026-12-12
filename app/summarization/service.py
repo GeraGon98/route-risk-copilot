@@ -18,6 +18,7 @@ from app.storage.dynamodb import (
 from app.summarization.client import BedrockInvokeError, invoke_summary
 from app.summarization.fingerprint import compute_summary_fingerprint
 from app.summarization.prompt import PROMPT_VERSION
+from app.summarization.stale import summary_record_is_stale
 from app.summarization.validate import SummaryValidationError, validate_summary_text
 
 
@@ -133,7 +134,12 @@ def generate_event_summary(
         links=links,
     )
     cached = store.get_completed_summary(event_id, rule_version)
-    if cached is not None and cached.get("fingerprint") == fingerprint:
+    if cached is not None and not summary_record_is_stale(
+        cached,
+        rule_version=rule_version,
+        severity=severity,
+        links=links,
+    ):
         return SummaryResult(cache_hit=True, body=_public_summary(cached))
     if cached is not None:
         store.delete_completed_summary(event_id, rule_version)
@@ -142,7 +148,12 @@ def generate_event_summary(
     acquired = store.try_acquire_summary_reservation(event_id, rule_version, holder)
     if not acquired:
         cached = store.get_completed_summary(event_id, rule_version)
-        if cached is not None and cached.get("fingerprint") == fingerprint:
+        if cached is not None and not summary_record_is_stale(
+            cached,
+            rule_version=rule_version,
+            severity=severity,
+            links=links,
+        ):
             return SummaryResult(cache_hit=True, body=_public_summary(cached))
         raise SummaryInProgressError(event_id)
 

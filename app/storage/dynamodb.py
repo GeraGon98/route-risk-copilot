@@ -502,14 +502,14 @@ class RouteRiskStore:
             sk = summary_sk(rule_version)
             candidate = summaries_by_sk.get(sk)
             if candidate and candidate.get("status") == "complete":
-                from app.summarization.fingerprint import compute_summary_fingerprint
+                from app.summarization.stale import summary_record_is_stale
 
-                summary_fp = compute_summary_fingerprint(
+                stale = summary_record_is_stale(
+                    candidate,
                     rule_version=rule_version,
                     severity=str(meta["severity"]),
                     links=links,
                 )
-                stale = candidate.get("fingerprint") != summary_fp
                 payload["summary"] = {**candidate, "stale": stale}
             from app.resolution.batch import select_links_for_resolution
             from app.resolution.fingerprint import compute_resolution_fingerprint
