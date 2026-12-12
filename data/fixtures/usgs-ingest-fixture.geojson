@@ -1,0 +1,36 @@
+{
+  "type": "Feature",
+  "properties": {
+    "mag": 5.2,
+    "place": "8 km NNW of Minto, Alaska",
+    "time": 1796965244616,
+    "updated": 1797004827599,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/aka2026yltogv",
+    "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=aka2026yltogv&format=geojson",
+    "felt": 1260,
+    "cdi": 5.4,
+    "mmi": 5.46,
+    "alert": "green",
+    "status": "reviewed",
+    "tsunami": 0,
+    "sig": 956,
+    "net": "ak",
+    "code": "a2026yltogv",
+    "ids": ",aka2026yltogv,us7000u5j2,",
+    "sources": ",ak,us,",
+    "types": ",dyfi,event-sequence,ground-failure,losspager,moment-tensor,oaf,origin,phase-data,shakemap,",
+    "nst": 195,
+    "dmin": 0.1,
+    "rms": 1.9,
+    "gap": 30,
+    "magType": "ml",
+    "type": "earthquake",
+    "title": "M 5.2 - 8 km NNW of Minto, Alaska"
+  },
+  "geometry": {
+    "type": "Point",
+    "coordinates": [-149.4, 65.228, 5]
+  },
+  "id": "aka2026yltogv"
+}

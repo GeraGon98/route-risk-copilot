@@ -1,0 +1,222 @@
+{
+    "type": "FeatureCollection",
+    "metadata": {
+        "generated": 1797005188000,
+        "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=4.5&limit=5&orderby=time",
+        "title": "USGS Earthquakes",
+        "status": 200,
+        "api": "2.9.0",
+        "limit": 5,
+        "offset": 1
+    },
+    "features": [
+        {
+            "type": "Feature",
+            "properties": {
+                "mag": 5.1,
+                "place": "238 km W of Adak, Alaska",
+                "time": 1796995200264,
+                "updated": 1797003012180,
+                "tz": null,
+                "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000u5lg",
+                "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us7000u5lg&format=geojson",
+                "felt": null,
+                "cdi": null,
+                "mmi": 6.337,
+                "alert": null,
+                "status": "reviewed",
+                "tsunami": 1,
+                "sig": 400,
+                "net": "us",
+                "code": "7000u5lg",
+                "ids": ",us7000u5lg,attpvudc,aka2026ymkfdh,",
+                "sources": ",us,at,ak,",
+                "types": ",event-sequence,impact-link,oaf,origin,phase-data,shakemap,",
+                "nst": 66,
+                "dmin": 0.428,
+                "rms": 0.91,
+                "gap": 64,
+                "magType": "mb",
+                "type": "earthquake",
+                "title": "M 5.1 - 238 km W of Adak, Alaska"
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    179.9356,
+                    51.6345,
+                    10
+                ]
+            },
+            "id": "us7000u5lg"
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "mag": 5,
+                "place": "77 km ENE of Mutsu, Japan",
+                "time": 1796993902665,
+                "updated": 1796994794040,
+                "tz": null,
+                "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000u5ld",
+                "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us7000u5ld&format=geojson",
+                "felt": null,
+                "cdi": null,
+                "mmi": 3.868,
+                "alert": null,
+                "status": "reviewed",
+                "tsunami": 0,
+                "sig": 385,
+                "net": "us",
+                "code": "7000u5ld",
+                "ids": ",us7000u5ld,aka2026ymjoxf,",
+                "sources": ",us,ak,",
+                "types": ",origin,phase-data,shakemap,",
+                "nst": 91,
+                "dmin": 0.936,
+                "rms": 0.83,
+                "gap": 104,
+                "magType": "mb",
+                "type": "earthquake",
+                "title": "M 5.0 - 77 km ENE of Mutsu, Japan"
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    141.998,
+                    41.6642,
+                    88.951
+                ]
+            },
+            "id": "us7000u5ld"
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "mag": 4.8,
+                "place": "53 km E of Onagawa Chō, Japan",
+                "time": 1796974824492,
+                "updated": 1796979779040,
+                "tz": null,
+                "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000u5k4",
+                "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us7000u5k4&format=geojson",
+                "felt": null,
+                "cdi": null,
+                "mmi": null,
+                "alert": null,
+                "status": "reviewed",
+                "tsunami": 0,
+                "sig": 354,
+                "net": "us",
+                "code": "7000u5k4",
+                "ids": ",us7000u5k4,",
+                "sources": ",us,",
+                "types": ",origin,phase-data,",
+                "nst": 48,
+                "dmin": 2.425,
+                "rms": 0.59,
+                "gap": 142,
+                "magType": "mb",
+                "type": "earthquake",
+                "title": "M 4.8 - 53 km E of Onagawa Chō, Japan"
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    142.0541,
+                    38.4865,
+                    55.523
+                ]
+            },
+            "id": "us7000u5k4"
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "mag": 4.8,
+                "place": "16 km ESE of Shi Yomi, India",
+                "time": 1796968014753,
+                "updated": 1796972673040,
+                "tz": null,
+                "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000u5je",
+                "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us7000u5je&format=geojson",
+                "felt": null,
+                "cdi": null,
+                "mmi": null,
+                "alert": null,
+                "status": "reviewed",
+                "tsunami": 0,
+                "sig": 354,
+                "net": "us",
+                "code": "7000u5je",
+                "ids": ",us7000u5je,",
+                "sources": ",us,",
+                "types": ",origin,phase-data,",
+                "nst": 47,
+                "dmin": 3.222,
+                "rms": 0.81,
+                "gap": 114,
+                "magType": "mb",
+                "type": "earthquake",
+                "title": "M 4.8 - 16 km ESE of Shi Yomi, India"
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    94.5294,
+                    28.4659,
+                    10
+                ]
+            },
+            "id": "us7000u5je"
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "mag": 5.2,
+                "place": "8 km NNW of Minto, Alaska",
+                "time": 1796965244616,
+                "updated": 1797004827599,
+                "tz": null,
+                "url": "https://earthquake.usgs.gov/earthquakes/eventpage/aka2026yltogv",
+                "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=aka2026yltogv&format=geojson",
+                "felt": 1260,
+                "cdi": 5.4,
+                "mmi": 5.46,
+                "alert": "green",
+                "status": "reviewed",
+                "tsunami": 0,
+                "sig": 956,
+                "net": "ak",
+                "code": "a2026yltogv",
+                "ids": ",aka2026yltogv,us7000u5j2,",
+                "sources": ",ak,us,",
+                "types": ",dyfi,event-sequence,ground-failure,losspager,moment-tensor,oaf,origin,phase-data,shakemap,",
+                "nst": 195,
+                "dmin": 0.1,
+                "rms": 1.9,
+                "gap": 30,
+                "magType": "ml",
+                "type": "earthquake",
+                "title": "M 5.2 - 8 km NNW of Minto, Alaska"
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -149.4,
+                    65.228,
+                    5
+                ]
+            },
+            "id": "aka2026yltogv"
+        }
+    ],
+    "bbox": [
+        -149.4,
+        28.4659,
+        5,
+        179.9356,
+        65.228,
+        88.951
+    ]
+}

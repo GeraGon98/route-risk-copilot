@@ -1,0 +1,558 @@
+{
+  "synthetic": true,
+  "rule_version": "v1.0",
+  "calculated_at": "2026-12-11T06:00:44.616000+00:00",
+  "cases": [
+    {
+      "case_id": "LC-01",
+      "description": "origin in radius",
+      "event": {
+        "event_id": "usgs#lc01",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "medium"
+      },
+      "shipment": {
+        "shipment_id": "T-01",
+        "status": "in_transit",
+        "eta": "2026-12-11T17:00:44.616000+00:00",
+        "origin": {
+          "latitude": 65.89799459640943,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": true,
+      "expected": {
+        "match_reason": "ORIGIN_IN_RADIUS",
+        "distance_km": 74.49999999999822
+      },
+      "distance_tolerance_km": 1e-05
+    },
+    {
+      "case_id": "LC-02",
+      "description": "destination in radius",
+      "event": {
+        "event_id": "usgs#lc02",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "medium"
+      },
+      "shipment": {
+        "shipment_id": "T-02",
+        "status": "in_transit",
+        "eta": "2026-12-11T17:00:44.616000+00:00",
+        "origin": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 65.89799459640943,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": true,
+      "expected": {
+        "match_reason": "DESTINATION_IN_RADIUS",
+        "distance_km": 74.49999999999822
+      },
+      "distance_tolerance_km": 1e-05
+    },
+    {
+      "case_id": "LC-03",
+      "description": "route point in radius",
+      "event": {
+        "event_id": "usgs#lc03",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "medium"
+      },
+      "shipment": {
+        "shipment_id": "T-03",
+        "status": "in_transit",
+        "eta": "2026-12-11T17:00:44.616000+00:00",
+        "origin": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "route_points": [
+          {
+            "latitude": 65.89799459640943,
+            "longitude": -149.4
+          }
+        ]
+      },
+      "expect_match": true,
+      "expected": {
+        "match_reason": "ROUTE_POINT_IN_RADIUS",
+        "distance_km": 74.49999999999822
+      },
+      "distance_tolerance_km": 1e-05
+    },
+    {
+      "case_id": "LC-04",
+      "description": "tie prefers origin",
+      "event": {
+        "event_id": "usgs#lc04",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "medium"
+      },
+      "shipment": {
+        "shipment_id": "T-04",
+        "status": "in_transit",
+        "eta": "2026-12-11T17:00:44.616000+00:00",
+        "origin": {
+          "latitude": 65.228,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 65.228,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": true,
+      "expected": {
+        "match_reason": "ORIGIN_IN_RADIUS",
+        "distance_km": 0.0
+      },
+      "distance_tolerance_km": 1e-05
+    },
+    {
+      "case_id": "LC-05",
+      "description": "in_transit allowed",
+      "event": {
+        "event_id": "usgs#lc05",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "medium"
+      },
+      "shipment": {
+        "shipment_id": "T-05",
+        "status": "in_transit",
+        "eta": "2026-12-11T17:00:44.616000+00:00",
+        "origin": {
+          "latitude": 65.89799459640943,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": true,
+      "expected": {
+        "match_reason": "ORIGIN_IN_RADIUS",
+        "distance_km": 74.49999999999822
+      },
+      "distance_tolerance_km": 1e-05
+    },
+    {
+      "case_id": "LC-06",
+      "description": "scheduled allowed",
+      "event": {
+        "event_id": "usgs#lc06",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "medium"
+      },
+      "shipment": {
+        "shipment_id": "T-06",
+        "status": "scheduled",
+        "eta": "2026-12-11T17:00:44.616000+00:00",
+        "origin": {
+          "latitude": 65.89799459640943,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": true,
+      "expected": {
+        "match_reason": "ORIGIN_IN_RADIUS",
+        "distance_km": 74.49999999999822
+      },
+      "distance_tolerance_km": 1e-05
+    },
+    {
+      "case_id": "LC-07",
+      "description": "delivered excluded",
+      "event": {
+        "event_id": "usgs#lc07",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "medium"
+      },
+      "shipment": {
+        "shipment_id": "T-07",
+        "status": "delivered",
+        "eta": "2026-12-11T17:00:44.616000+00:00",
+        "origin": {
+          "latitude": 65.89799459640943,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": false
+    },
+    {
+      "case_id": "LC-08",
+      "description": "eta before observed",
+      "event": {
+        "event_id": "usgs#lc08",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "medium"
+      },
+      "shipment": {
+        "shipment_id": "T-08",
+        "status": "in_transit",
+        "eta": "2026-12-11T04:00:44.616000+00:00",
+        "origin": {
+          "latitude": 65.89799459640943,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": false
+    },
+    {
+      "case_id": "LC-09",
+      "description": "eta inside window",
+      "event": {
+        "event_id": "usgs#lc09",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "medium"
+      },
+      "shipment": {
+        "shipment_id": "T-09",
+        "status": "in_transit",
+        "eta": "2026-12-11T17:00:44.616000+00:00",
+        "origin": {
+          "latitude": 65.89799459640943,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": true,
+      "expected": {
+        "match_reason": "ORIGIN_IN_RADIUS",
+        "distance_km": 74.49999999999822
+      },
+      "distance_tolerance_km": 1e-05
+    },
+    {
+      "case_id": "LC-10",
+      "description": "eta at window end",
+      "event": {
+        "event_id": "usgs#lc10",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "medium"
+      },
+      "shipment": {
+        "shipment_id": "T-10",
+        "status": "in_transit",
+        "eta": "2026-12-13T05:00:44.616000+00:00",
+        "origin": {
+          "latitude": 65.89799459640943,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": true,
+      "expected": {
+        "match_reason": "ORIGIN_IN_RADIUS",
+        "distance_km": 74.49999999999822
+      },
+      "distance_tolerance_km": 1e-05
+    },
+    {
+      "case_id": "LC-11",
+      "description": "eta after window",
+      "event": {
+        "event_id": "usgs#lc11",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "medium"
+      },
+      "shipment": {
+        "shipment_id": "T-11",
+        "status": "in_transit",
+        "eta": "2026-12-13T05:01:44.736000+00:00",
+        "origin": {
+          "latitude": 65.89799459640943,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": false
+    },
+    {
+      "case_id": "LC-12",
+      "description": "severity below minimum",
+      "event": {
+        "event_id": "usgs#lc12",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "low"
+      },
+      "shipment": {
+        "shipment_id": "T-12",
+        "status": "in_transit",
+        "eta": "2026-12-11T17:00:44.616000+00:00",
+        "origin": {
+          "latitude": 65.89799459640943,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": false
+    },
+    {
+      "case_id": "LC-13",
+      "description": "medium severity threshold band",
+      "event": {
+        "event_id": "usgs#lc13",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "medium"
+      },
+      "shipment": {
+        "shipment_id": "T-13",
+        "status": "in_transit",
+        "eta": "2026-12-11T17:00:44.616000+00:00",
+        "origin": {
+          "latitude": 65.89799459640943,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": true,
+      "expected": {
+        "match_reason": "ORIGIN_IN_RADIUS",
+        "distance_km": 74.49999999999822
+      },
+      "distance_tolerance_km": 1e-05
+    },
+    {
+      "case_id": "LC-14",
+      "description": "just inside radius",
+      "event": {
+        "event_id": "usgs#lc14",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "medium"
+      },
+      "shipment": {
+        "shipment_id": "T-14",
+        "status": "in_transit",
+        "eta": "2026-12-11T17:00:44.616000+00:00",
+        "origin": {
+          "latitude": 65.89799459640943,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": true,
+      "expected": {
+        "match_reason": "ORIGIN_IN_RADIUS",
+        "distance_km": 74.49999999999822
+      },
+      "distance_tolerance_km": 1e-05
+    },
+    {
+      "case_id": "LC-15",
+      "description": "at radius limit",
+      "event": {
+        "event_id": "usgs#lc15",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "medium"
+      },
+      "shipment": {
+        "shipment_id": "T-15",
+        "status": "in_transit",
+        "eta": "2026-12-11T17:00:44.616000+00:00",
+        "origin": {
+          "latitude": 65.90249120443902,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": true,
+      "expected": {
+        "match_reason": "ORIGIN_IN_RADIUS",
+        "distance_km": 74.9999999999971
+      },
+      "distance_tolerance_km": 1e-05
+    },
+    {
+      "case_id": "LC-16",
+      "description": "just outside radius",
+      "event": {
+        "event_id": "usgs#lc16",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "medium"
+      },
+      "shipment": {
+        "shipment_id": "T-16",
+        "status": "in_transit",
+        "eta": "2026-12-11T17:00:44.616000+00:00",
+        "origin": {
+          "latitude": 65.9025001976551,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": false
+    },
+    {
+      "case_id": "LC-17",
+      "description": "high severity wider radius",
+      "event": {
+        "event_id": "usgs#lc17",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "high"
+      },
+      "shipment": {
+        "shipment_id": "T-17",
+        "status": "in_transit",
+        "eta": "2026-12-11T17:00:44.616000+00:00",
+        "origin": {
+          "latitude": 66.57698240887808,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": true,
+      "expected": {
+        "match_reason": "ORIGIN_IN_RADIUS",
+        "distance_km": 149.99999999999898
+      },
+      "distance_tolerance_km": 1e-05
+    },
+    {
+      "case_id": "LC-18",
+      "description": "all points far",
+      "event": {
+        "event_id": "usgs#lc18",
+        "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/demo-labeled",
+        "latitude": 65.228,
+        "longitude": -149.4,
+        "observed_at": "2026-12-11T05:00:44.616000+00:00",
+        "severity": "medium"
+      },
+      "shipment": {
+        "shipment_id": "T-18",
+        "status": "in_transit",
+        "eta": "2026-12-11T17:00:44.616000+00:00",
+        "origin": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "destination": {
+          "latitude": 61.0,
+          "longitude": -149.4
+        },
+        "route_points": []
+      },
+      "expect_match": false
+    }
+  ]
+}

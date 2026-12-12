@@ -14,9 +14,9 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["app/api"]
+pythonpath = [".", "app/api"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["app/api", "tests"]
+src = ["app", "scripts", "tests"]

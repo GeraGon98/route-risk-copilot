@@ -9,7 +9,8 @@ Operations teams often learn about external disruptions after routes or orders a
 ## Scope (current)
 
 - **Phase 1 (implemented):** `GET /health` on API Gateway HTTP API → Lambda (Python) in `us-east-2`.
-- **Next:** matching, DynamoDB, UI, Bedrock (see project plan).
+- **Phase 2 (local):** USGS fixture adapter, deterministic matching rule v1, synthetic shipments, labeled metrics (no AWS changes).
+- **Next:** DynamoDB, ingest API, UI, Bedrock (see project plan).
 
 ## Exclusions
 
@@ -21,6 +22,12 @@ Operations teams often learn about external disruptions after routes or orders a
 
 ```text
 app/api/           Lambda handlers (Python)
+app/ingestion/     Source adapters (pure)
+app/matching/      Rule v1 (pure)
+app/synthetic/     Seeded demo data generator
+data/fixtures/     Recorded USGS GeoJSON (attributed)
+data/synthetic/    Versioned fictional shipments + labeled cases
+scripts/           Phase 2 CLI (generate, demo, metrics)
 infrastructure/    AWS CDK (TypeScript)
 web/               Static UI (later)
 tests/             pytest
@@ -35,6 +42,16 @@ uv sync
 uv run ruff check .
 uv run pytest
 ```
+
+### Phase 2 matching (local, reproducible)
+
+```powershell
+uv run --locked python -m scripts.phase2 generate --seed 42
+uv run --locked python -m scripts.phase2 demo
+uv run --locked python -m scripts.phase2 metrics
+```
+
+`demo` prints match links for the recorded Minto USGS fixture against `data/synthetic/shipments.json` and shows fictional order context separately. `metrics` reports precision/recall on the hand-labeled synthetic set only.
 
 Copy `.env.example` to `.env` and set your AWS profile and region (never commit `.env`).
 

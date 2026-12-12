@@ -1,0 +1,947 @@
+{
+  "reference_observed_at": "2026-12-11T05:00:44.616000Z",
+  "seed": 42,
+  "shipments": [
+    {
+      "customer_id": "CUS-701",
+      "customer_name": "Northline Demo Supply",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "12 Mock Carrier Blvd, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 64.838,
+        "longitude": -147.716
+      },
+      "eta": "2026-12-11T17:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Cold-chain temp logger",
+            "quantity": 1,
+            "sku": "SKU-331"
+          }
+        ],
+        "order_id": "ORD-0001"
+      },
+      "origin": {
+        "latitude": 65.15,
+        "longitude": -149.35
+      },
+      "route_points": [
+        {
+          "latitude": 65.0,
+          "longitude": -148.5
+        },
+        {
+          "latitude": 64.95,
+          "longitude": -148.0
+        }
+      ],
+      "shipment_id": "SHP-1001",
+      "status": "in_transit"
+    },
+    {
+      "customer_id": "CUS-701",
+      "customer_name": "Northline Demo Supply",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "100 Demo Industrial Rd, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 65.15,
+        "longitude": -149.35
+      },
+      "eta": "2026-12-12T11:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Cold-chain temp logger",
+            "quantity": 8,
+            "sku": "SKU-331"
+          }
+        ],
+        "order_id": "ORD-0002"
+      },
+      "origin": {
+        "latitude": 64.564,
+        "longitude": -149.094
+      },
+      "route_points": [
+        {
+          "latitude": 65.228,
+          "longitude": -149.4
+        }
+      ],
+      "shipment_id": "SHP-1002",
+      "status": "scheduled"
+    },
+    {
+      "customer_id": "CUS-705",
+      "customer_name": "Tanana Valley Wholesale Demo",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "250 Sample Logistics Way, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 64.838,
+        "longitude": -147.716
+      },
+      "eta": "2026-12-11T11:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Arctic field rations",
+            "quantity": 9,
+            "sku": "SKU-410"
+          },
+          {
+            "product_name": "Insulated cargo blankets",
+            "quantity": 1,
+            "sku": "SKU-220"
+          }
+        ],
+        "order_id": "ORD-0003"
+      },
+      "origin": {
+        "latitude": 65.2,
+        "longitude": -149.38
+      },
+      "route_points": [],
+      "shipment_id": "SHP-1003",
+      "status": "delivered"
+    },
+    {
+      "customer_id": "CUS-705",
+      "customer_name": "Tanana Valley Wholesale Demo",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "100 Demo Industrial Rd, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 64.838,
+        "longitude": -147.716
+      },
+      "eta": "2026-12-11T03:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Insulated cargo blankets",
+            "quantity": 4,
+            "sku": "SKU-220"
+          },
+          {
+            "product_name": "Cold-chain temp logger",
+            "quantity": 4,
+            "sku": "SKU-331"
+          }
+        ],
+        "order_id": "ORD-0004"
+      },
+      "origin": {
+        "latitude": 65.18,
+        "longitude": -149.32
+      },
+      "route_points": [],
+      "shipment_id": "SHP-1004",
+      "status": "in_transit"
+    },
+    {
+      "customer_id": "CUS-705",
+      "customer_name": "Tanana Valley Wholesale Demo",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "12 Mock Carrier Blvd, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 64.838,
+        "longitude": -147.716
+      },
+      "eta": "2026-12-13T06:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Arctic field rations",
+            "quantity": 10,
+            "sku": "SKU-410"
+          },
+          {
+            "product_name": "Cold-chain temp logger",
+            "quantity": 6,
+            "sku": "SKU-331"
+          }
+        ],
+        "order_id": "ORD-0005"
+      },
+      "origin": {
+        "latitude": 65.18,
+        "longitude": -149.32
+      },
+      "route_points": [],
+      "shipment_id": "SHP-1005",
+      "status": "in_transit"
+    },
+    {
+      "customer_id": "CUS-703",
+      "customer_name": "Frontier Sample Co-op",
+      "delivery_address": {
+        "city": "Demoville",
+        "label": "250 Sample Logistics Way, Demoville, XX (demo)",
+        "region": "XX"
+      },
+      "destination": {
+        "latitude": 64.93426709786706,
+        "longitude": -147.69785338650067
+      },
+      "eta": "2026-12-12T01:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Hydraulic hose kit",
+            "quantity": 1,
+            "sku": "SKU-118"
+          },
+          {
+            "product_name": "Insulated cargo blankets",
+            "quantity": 6,
+            "sku": "SKU-220"
+          }
+        ],
+        "order_id": "ORD-0006"
+      },
+      "origin": {
+        "latitude": 51.82724039980787,
+        "longitude": 179.62987022456417
+      },
+      "route_points": [
+        {
+          "latitude": 51.81162476374492,
+          "longitude": 179.53582966845178
+        },
+        {
+          "latitude": 51.77096799476859,
+          "longitude": 179.63094128218484
+        }
+      ],
+      "shipment_id": "SHP-1006",
+      "status": "in_transit"
+    },
+    {
+      "customer_id": "CUS-703",
+      "customer_name": "Frontier Sample Co-op",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "401 Synthetic Harbor Ln, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 63.90270627355036,
+        "longitude": -148.85822781732887
+      },
+      "eta": "2026-12-12T17:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Hydraulic hose kit",
+            "quantity": 1,
+            "sku": "SKU-118"
+          },
+          {
+            "product_name": "Cold-chain temp logger",
+            "quantity": 2,
+            "sku": "SKU-331"
+          }
+        ],
+        "order_id": "ORD-0007"
+      },
+      "origin": {
+        "latitude": 65.01081569033792,
+        "longitude": -147.47441003169172
+      },
+      "route_points": [],
+      "shipment_id": "SHP-1007",
+      "status": "scheduled"
+    },
+    {
+      "customer_id": "CUS-701",
+      "customer_name": "Northline Demo Supply",
+      "delivery_address": {
+        "city": "Demoville",
+        "label": "12 Mock Carrier Blvd, Demoville, XX (demo)",
+        "region": "XX"
+      },
+      "destination": {
+        "latitude": 64.77263781804504,
+        "longitude": -147.87890166264796
+      },
+      "eta": "2026-12-11T20:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Insulated cargo blankets",
+            "quantity": 5,
+            "sku": "SKU-220"
+          },
+          {
+            "product_name": "Hydraulic hose kit",
+            "quantity": 1,
+            "sku": "SKU-118"
+          }
+        ],
+        "order_id": "ORD-0008"
+      },
+      "origin": {
+        "latitude": 41.822511515990584,
+        "longitude": 141.80630061982157
+      },
+      "route_points": [],
+      "shipment_id": "SHP-1008",
+      "status": "scheduled"
+    },
+    {
+      "customer_id": "CUS-702",
+      "customer_name": "Aurora Test Logistics",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "88 Fictional Freight Ave, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 63.69852007923138,
+        "longitude": -149.06472868743717
+      },
+      "eta": "2026-12-12T17:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Hydraulic hose kit",
+            "quantity": 1,
+            "sku": "SKU-118"
+          }
+        ],
+        "order_id": "ORD-0009"
+      },
+      "origin": {
+        "latitude": 64.64698082509351,
+        "longitude": -148.72544607207072
+      },
+      "route_points": [
+        {
+          "latitude": 64.67068477556636,
+          "longitude": -148.65310469200858
+        },
+        {
+          "latitude": 64.66245125414486,
+          "longitude": -148.68453170482775
+        }
+      ],
+      "shipment_id": "SHP-1009",
+      "status": "in_transit"
+    },
+    {
+      "customer_id": "CUS-705",
+      "customer_name": "Tanana Valley Wholesale Demo",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "88 Fictional Freight Ave, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 64.74918944124403,
+        "longitude": -147.66172622229425
+      },
+      "eta": "2026-12-12T17:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Cold-chain temp logger",
+            "quantity": 1,
+            "sku": "SKU-331"
+          }
+        ],
+        "order_id": "ORD-0010"
+      },
+      "origin": {
+        "latitude": 65.05645467263095,
+        "longitude": -147.1337341752071
+      },
+      "route_points": [
+        {
+          "latitude": 64.98898549206217,
+          "longitude": -147.1626800351616
+        }
+      ],
+      "shipment_id": "SHP-1010",
+      "status": "in_transit"
+    },
+    {
+      "customer_id": "CUS-705",
+      "customer_name": "Tanana Valley Wholesale Demo",
+      "delivery_address": {
+        "city": "Demoville",
+        "label": "88 Fictional Freight Ave, Demoville, XX (demo)",
+        "region": "XX"
+      },
+      "destination": {
+        "latitude": 64.78978217670306,
+        "longitude": -147.52019065974537
+      },
+      "eta": "2026-12-12T17:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Arctic field rations",
+            "quantity": 3,
+            "sku": "SKU-410"
+          },
+          {
+            "product_name": "Arctic field rations",
+            "quantity": 12,
+            "sku": "SKU-410"
+          }
+        ],
+        "order_id": "ORD-0011"
+      },
+      "origin": {
+        "latitude": 51.72130480453359,
+        "longitude": 179.54136637783773
+      },
+      "route_points": [
+        {
+          "latitude": 51.75893719622025,
+          "longitude": 179.4852894126318
+        },
+        {
+          "latitude": 51.68616135141665,
+          "longitude": 179.5950290933562
+        }
+      ],
+      "shipment_id": "SHP-1011",
+      "status": "scheduled"
+    },
+    {
+      "customer_id": "CUS-705",
+      "customer_name": "Tanana Valley Wholesale Demo",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "250 Sample Logistics Way, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 65.30054705058907,
+        "longitude": -149.4241288476806
+      },
+      "eta": "2026-12-12T21:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Hydraulic hose kit",
+            "quantity": 2,
+            "sku": "SKU-118"
+          }
+        ],
+        "order_id": "ORD-0012"
+      },
+      "origin": {
+        "latitude": 65.39403664061697,
+        "longitude": -149.4686022555732
+      },
+      "route_points": [
+        {
+          "latitude": 65.39388289251544,
+          "longitude": -149.39166562479585
+        },
+        {
+          "latitude": 65.42260701465706,
+          "longitude": -149.54002793748478
+        }
+      ],
+      "shipment_id": "SHP-1012",
+      "status": "scheduled"
+    },
+    {
+      "customer_id": "CUS-703",
+      "customer_name": "Frontier Sample Co-op",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "250 Sample Logistics Way, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 63.75472830366291,
+        "longitude": -148.78298495740196
+      },
+      "eta": "2026-12-12T05:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Hydraulic hose kit",
+            "quantity": 3,
+            "sku": "SKU-118"
+          }
+        ],
+        "order_id": "ORD-0013"
+      },
+      "origin": {
+        "latitude": 63.368181831733835,
+        "longitude": -142.6905834260173
+      },
+      "route_points": [
+        {
+          "latitude": 63.36688499871176,
+          "longitude": -142.63942699451056
+        },
+        {
+          "latitude": 63.440402413667165,
+          "longitude": -142.76001516214765
+        }
+      ],
+      "shipment_id": "SHP-1013",
+      "status": "delivered"
+    },
+    {
+      "customer_id": "CUS-701",
+      "customer_name": "Northline Demo Supply",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "100 Demo Industrial Rd, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 63.23756564799273,
+        "longitude": -142.96570964151388
+      },
+      "eta": "2026-12-12T21:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "LED beacon lights",
+            "quantity": 9,
+            "sku": "SKU-905"
+          },
+          {
+            "product_name": "Hydraulic hose kit",
+            "quantity": 1,
+            "sku": "SKU-118"
+          }
+        ],
+        "order_id": "ORD-0014"
+      },
+      "origin": {
+        "latitude": 63.94412722458558,
+        "longitude": -149.1202792259906
+      },
+      "route_points": [],
+      "shipment_id": "SHP-1014",
+      "status": "delivered"
+    },
+    {
+      "customer_id": "CUS-703",
+      "customer_name": "Frontier Sample Co-op",
+      "delivery_address": {
+        "city": "Demoville",
+        "label": "250 Sample Logistics Way, Demoville, XX (demo)",
+        "region": "XX"
+      },
+      "destination": {
+        "latitude": 64.48140005145896,
+        "longitude": -149.23073689826214
+      },
+      "eta": "2026-12-11T13:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "LED beacon lights",
+            "quantity": 18,
+            "sku": "SKU-905"
+          }
+        ],
+        "order_id": "ORD-0015"
+      },
+      "origin": {
+        "latitude": 51.77936829522126,
+        "longitude": 179.98036439649056
+      },
+      "route_points": [],
+      "shipment_id": "SHP-1015",
+      "status": "in_transit"
+    },
+    {
+      "customer_id": "CUS-705",
+      "customer_name": "Tanana Valley Wholesale Demo",
+      "delivery_address": {
+        "city": "Demoville",
+        "label": "100 Demo Industrial Rd, Demoville, XX (demo)",
+        "region": "XX"
+      },
+      "destination": {
+        "latitude": 63.38712007742657,
+        "longitude": -142.850332260731
+      },
+      "eta": "2026-12-11T20:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Arctic field rations",
+            "quantity": 2,
+            "sku": "SKU-410"
+          }
+        ],
+        "order_id": "ORD-0016"
+      },
+      "origin": {
+        "latitude": 47.98351047909609,
+        "longitude": -122.01764536113751
+      },
+      "route_points": [
+        {
+          "latitude": 48.00530452138372,
+          "longitude": -122.08707750742758
+        },
+        {
+          "latitude": 48.03601263911112,
+          "longitude": -122.00976955511359
+        }
+      ],
+      "shipment_id": "SHP-1016",
+      "status": "in_transit"
+    },
+    {
+      "customer_id": "CUS-702",
+      "customer_name": "Aurora Test Logistics",
+      "delivery_address": {
+        "city": "Demoville",
+        "label": "12 Mock Carrier Blvd, Demoville, XX (demo)",
+        "region": "XX"
+      },
+      "destination": {
+        "latitude": 65.27270992191886,
+        "longitude": -149.45421907586478
+      },
+      "eta": "2026-12-11T20:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Arctic field rations",
+            "quantity": 6,
+            "sku": "SKU-410"
+          }
+        ],
+        "order_id": "ORD-0017"
+      },
+      "origin": {
+        "latitude": 51.71315566756818,
+        "longitude": 179.92232684963474
+      },
+      "route_points": [],
+      "shipment_id": "SHP-1017",
+      "status": "in_transit"
+    },
+    {
+      "customer_id": "CUS-702",
+      "customer_name": "Aurora Test Logistics",
+      "delivery_address": {
+        "city": "Demoville",
+        "label": "401 Synthetic Harbor Ln, Demoville, XX (demo)",
+        "region": "XX"
+      },
+      "destination": {
+        "latitude": 65.21390032909895,
+        "longitude": -149.171260528118
+      },
+      "eta": "2026-12-11T23:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Insulated cargo blankets",
+            "quantity": 1,
+            "sku": "SKU-220"
+          },
+          {
+            "product_name": "Arctic field rations",
+            "quantity": 6,
+            "sku": "SKU-410"
+          }
+        ],
+        "order_id": "ORD-0018"
+      },
+      "origin": {
+        "latitude": 51.3025227616543,
+        "longitude": 179.91918855597996
+      },
+      "route_points": [],
+      "shipment_id": "SHP-1018",
+      "status": "scheduled"
+    },
+    {
+      "customer_id": "CUS-702",
+      "customer_name": "Aurora Test Logistics",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "250 Sample Logistics Way, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 63.26168651652036,
+        "longitude": -142.78894025733564
+      },
+      "eta": "2026-12-12T01:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Arctic field rations",
+            "quantity": 6,
+            "sku": "SKU-410"
+          }
+        ],
+        "order_id": "ORD-0019"
+      },
+      "origin": {
+        "latitude": 63.275510352160715,
+        "longitude": -143.3328421534695
+      },
+      "route_points": [
+        {
+          "latitude": 63.25019445266658,
+          "longitude": -143.2529193365409
+        },
+        {
+          "latitude": 63.26580758043894,
+          "longitude": -143.3832610307363
+        }
+      ],
+      "shipment_id": "SHP-1019",
+      "status": "scheduled"
+    },
+    {
+      "customer_id": "CUS-704",
+      "customer_name": "Polar Ridge Trading (demo)",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "12 Mock Carrier Blvd, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 64.92113637861938,
+        "longitude": -147.89245049324947
+      },
+      "eta": "2026-12-11T13:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Insulated cargo blankets",
+            "quantity": 2,
+            "sku": "SKU-220"
+          }
+        ],
+        "order_id": "ORD-0020"
+      },
+      "origin": {
+        "latitude": 65.2206469747658,
+        "longitude": -149.6738623208841
+      },
+      "route_points": [],
+      "shipment_id": "SHP-1020",
+      "status": "in_transit"
+    },
+    {
+      "customer_id": "CUS-702",
+      "customer_name": "Aurora Test Logistics",
+      "delivery_address": {
+        "city": "Demoville",
+        "label": "401 Synthetic Harbor Ln, Demoville, XX (demo)",
+        "region": "XX"
+      },
+      "destination": {
+        "latitude": 63.719924739490004,
+        "longitude": -148.80779430376774
+      },
+      "eta": "2026-12-12T21:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Arctic field rations",
+            "quantity": 3,
+            "sku": "SKU-410"
+          }
+        ],
+        "order_id": "ORD-0021"
+      },
+      "origin": {
+        "latitude": 47.262685879910926,
+        "longitude": -122.6463944387572
+      },
+      "route_points": [
+        {
+          "latitude": 47.277928209855105,
+          "longitude": -122.69779499027806
+        },
+        {
+          "latitude": 47.25728046849984,
+          "longitude": -122.66498244646002
+        }
+      ],
+      "shipment_id": "SHP-1021",
+      "status": "scheduled"
+    },
+    {
+      "customer_id": "CUS-703",
+      "customer_name": "Frontier Sample Co-op",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "401 Synthetic Harbor Ln, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 65.11104851284091,
+        "longitude": -149.41427895784201
+      },
+      "eta": "2026-12-11T13:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Insulated cargo blankets",
+            "quantity": 3,
+            "sku": "SKU-220"
+          },
+          {
+            "product_name": "Arctic field rations",
+            "quantity": 7,
+            "sku": "SKU-410"
+          }
+        ],
+        "order_id": "ORD-0022"
+      },
+      "origin": {
+        "latitude": 63.75043805327164,
+        "longitude": -149.08867726874033
+      },
+      "route_points": [],
+      "shipment_id": "SHP-1022",
+      "status": "in_transit"
+    },
+    {
+      "customer_id": "CUS-701",
+      "customer_name": "Northline Demo Supply",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "401 Synthetic Harbor Ln, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 64.73792257915284,
+        "longitude": -147.5466937602896
+      },
+      "eta": "2026-12-12T17:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Insulated cargo blankets",
+            "quantity": 2,
+            "sku": "SKU-220"
+          }
+        ],
+        "order_id": "ORD-0023"
+      },
+      "origin": {
+        "latitude": 64.86702860312828,
+        "longitude": -148.1477812434863
+      },
+      "route_points": [
+        {
+          "latitude": 64.92863305207462,
+          "longitude": -148.07658786499263
+        }
+      ],
+      "shipment_id": "SHP-1023",
+      "status": "in_transit"
+    },
+    {
+      "customer_id": "CUS-704",
+      "customer_name": "Polar Ridge Trading (demo)",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "88 Fictional Freight Ave, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 64.83225645018028,
+        "longitude": -147.83050108032035
+      },
+      "eta": "2026-12-12T17:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Hydraulic hose kit",
+            "quantity": 1,
+            "sku": "SKU-118"
+          },
+          {
+            "product_name": "Insulated cargo blankets",
+            "quantity": 4,
+            "sku": "SKU-220"
+          }
+        ],
+        "order_id": "ORD-0024"
+      },
+      "origin": {
+        "latitude": 63.605822068063965,
+        "longitude": -142.42420449125828
+      },
+      "route_points": [
+        {
+          "latitude": 63.686310641166074,
+          "longitude": -142.49127706697797
+        }
+      ],
+      "shipment_id": "SHP-1024",
+      "status": "scheduled"
+    },
+    {
+      "customer_id": "CUS-703",
+      "customer_name": "Frontier Sample Co-op",
+      "delivery_address": {
+        "city": "Fairbanks",
+        "label": "88 Fictional Freight Ave, Fairbanks, AK (demo)",
+        "region": "AK"
+      },
+      "destination": {
+        "latitude": 63.945636601440064,
+        "longitude": -148.8897978730338
+      },
+      "eta": "2026-12-12T17:00:44.616000Z",
+      "order": {
+        "lines": [
+          {
+            "product_name": "Arctic field rations",
+            "quantity": 5,
+            "sku": "SKU-410"
+          }
+        ],
+        "order_id": "ORD-0025"
+      },
+      "origin": {
+        "latitude": 63.67916244653772,
+        "longitude": -148.64111527766173
+      },
+      "route_points": [
+        {
+          "latitude": 63.711536708927866,
+          "longitude": -148.64378099533087
+        },
+        {
+          "latitude": 63.61714201999124,
+          "longitude": -148.6975750979789
+        }
+      ],
+      "shipment_id": "SHP-1025",
+      "status": "in_transit"
+    }
+  ],
+  "synthetic": true
+}
