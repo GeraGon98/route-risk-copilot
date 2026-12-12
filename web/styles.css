@@ -23,6 +23,7 @@
   --sev-medium: #f0b429;
   --sev-high: #f59e42;
   --sev-critical: #f87171;
+  --page-pad-x: clamp(1rem, 2.5vw, 2.5rem);
   font-family: "Segoe UI", system-ui, sans-serif;
 }
 
@@ -73,7 +74,7 @@ body {
   gap: var(--space-4);
   justify-content: space-between;
   align-items: center;
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-4) var(--page-pad-x);
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
@@ -192,7 +193,7 @@ h1 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-4) var(--page-pad-x);
 }
 
 .kpi {
@@ -224,7 +225,7 @@ h1 {
 .tabs {
   display: flex;
   gap: var(--space-2);
-  padding: 0 var(--space-5);
+  padding: 0 var(--page-pad-x);
 }
 
 .tabs [role="tab"] {
@@ -244,9 +245,10 @@ h1 {
 }
 
 .app-main {
-  padding: var(--space-4) var(--space-5) 3rem;
-  max-width: 1200px;
-  margin: 0 auto;
+  padding: var(--space-4) var(--page-pad-x) 3rem;
+  max-width: none;
+  width: 100%;
+  margin: 0;
 }
 
 .panel {
@@ -335,7 +337,7 @@ h1 {
 }
 
 .table-tall {
-  max-height: min(62vh, 520px);
+  max-height: min(74vh, 820px);
 }
 
 table {
@@ -416,7 +418,13 @@ th {
 
 @media (min-width: 1024px) {
   .events-split {
-    grid-template-columns: minmax(240px, 34%) 1fr;
+    grid-template-columns: minmax(260px, 28%) 1fr;
+  }
+}
+
+@media (min-width: 1600px) {
+  .events-split {
+    grid-template-columns: minmax(300px, 22%) 1fr;
   }
 }
 
@@ -424,7 +432,7 @@ th {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  max-height: min(70vh, 560px);
+  max-height: min(76vh, 820px);
   overflow: auto;
 }
 
