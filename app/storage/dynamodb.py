@@ -1,0 +1,330 @@
+"""Single-table DynamoDB access (§3.4)."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any, Literal
+
+import boto3
+from botocore.exceptions import ClientError
+
+from app.ingestion.usgs import NormalizedEvent
+from app.matching.rule import MatchLink
+from app.storage.serialize import hydrate_item, prepare_value, to_decimal
+
+PK_SHIPMENT = "SHIPMENT"
+GSI1_NAME = "GSI1"
+SK_META = "META"
+MAX_TRANSACT_ITEMS = 100
+DEFAULT_TTL_DAYS = 30
+
+
+class StorageError(Exception):
+    """Unexpected DynamoDB failure."""
+
+
+class EventNotFoundError(Exception):
+    """No event META for this id."""
+
+
+class TransactionTooLargeError(ValueError):
+    """Event + links exceed TransactWrite limit."""
+
+
+@dataclass(frozen=True, slots=True)
+class SaveEventOutcome:
+    status: Literal["ingested", "duplicate"]
+    link_count: int
+
+
+@dataclass(frozen=True, slots=True)
+class EventListItem:
+    event_id: str
+    source: str
+    source_url: str
+    event_type: str
+    severity: str
+    latitude: float
+    longitude: float
+    observed_at: str
+    review_status: str
+    link_count: int
+    ingested_at: str
+
+
+def _table_name() -> str:
+    name = os.environ.get("TABLE_NAME", "").strip()
+    if not name:
+        raise StorageError("TABLE_NAME is not configured")
+    return name
+
+
+def _ttl_days() -> int:
+    raw = os.environ.get("TTL_DAYS", str(DEFAULT_TTL_DAYS)).strip()
+    try:
+        days = int(raw)
+    except ValueError as exc:
+        raise StorageError("TTL_DAYS must be an integer") from exc
+    if days < 1:
+        raise StorageError("TTL_DAYS must be >= 1")
+    return days
+
+
+def event_pk(event_id: str) -> str:
+    return f"EVENT#{event_id}"
+
+
+def link_sk(shipment_id: str) -> str:
+    return f"LINK#{shipment_id}"
+
+
+def _ttl_epoch(anchor: datetime) -> int:
+    expires = anchor + timedelta(days=_ttl_days())
+    return int(expires.timestamp())
+
+
+def _is_expired(item: dict[str, Any], now: datetime) -> bool:
+    ttl = item.get("ttl")
+    if ttl is None:
+        return False
+    try:
+        ttl_int = int(ttl)
+    except (TypeError, ValueError):
+        return False
+    return ttl_int <= int(now.timestamp())
+
+
+def _client():
+    return boto3.client("dynamodb")
+
+
+def _dynamo_resource():
+    return boto3.resource("dynamodb")
+
+
+class RouteRiskStore:
+    def __init__(self, table_name: str | None = None) -> None:
+        self.table_name = table_name or _table_name()
+        self._resource = _dynamo_resource()
+        self._table = self._resource.Table(self.table_name)
+        self._client = _client()
+
+    def put_shipment_if_absent(self, shipment: dict[str, Any]) -> bool:
+        shipment_id = shipment.get("shipment_id")
+        if not isinstance(shipment_id, str):
+            raise TypeError("shipment_id must be a string")
+        item: dict[str, Any] = prepare_value(
+            {
+                "PK": PK_SHIPMENT,
+                "SK": shipment_id,
+                "shipment_id": shipment_id,
+                "status": shipment["status"],
+                "origin": shipment["origin"],
+                "destination": shipment["destination"],
+                "eta": shipment["eta"],
+                "route_points": shipment.get("route_points", []),
+            }
+        )
+        try:
+            self._table.put_item(
+                Item=item,
+                ConditionExpression="attribute_not_exists(SK)",
+            )
+            return True
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise StorageError(str(exc)) from exc
+
+    def list_active_shipments(self, active_statuses: frozenset[str]) -> list[dict[str, Any]]:
+        now = datetime.now(UTC)
+        response = self._table.query(
+            KeyConditionExpression="PK = :pk",
+            ExpressionAttributeValues={":pk": PK_SHIPMENT},
+        )
+        items: list[dict[str, Any]] = []
+        for raw in response.get("Items", []):
+            if _is_expired(raw, now):
+                continue
+            status = raw.get("status")
+            if status not in active_statuses:
+                continue
+            items.append(hydrate_item(raw))
+        items.sort(key=lambda row: row["shipment_id"])
+        return items
+
+    def list_all_shipments_for_seed(self) -> list[dict[str, Any]]:
+        response = self._table.query(
+            KeyConditionExpression="PK = :pk",
+            ExpressionAttributeValues={":pk": PK_SHIPMENT},
+        )
+        rows = [hydrate_item(item) for item in response.get("Items", [])]
+        rows.sort(key=lambda row: row["shipment_id"])
+        return rows
+
+    def save_event_with_links(
+        self,
+        event: NormalizedEvent,
+        links: list[MatchLink],
+        ingested_at: datetime,
+    ) -> SaveEventOutcome:
+        total_items = 1 + len(links)
+        if total_items > MAX_TRANSACT_ITEMS:
+            raise TransactionTooLargeError(
+                f"event needs {total_items} transact items (max {MAX_TRANSACT_ITEMS})"
+            )
+
+        pk = event_pk(event.event_id)
+        ttl = _ttl_epoch(ingested_at)
+        observed_iso = event.observed_at.astimezone(UTC).isoformat()
+        ingested_iso = ingested_at.astimezone(UTC).isoformat()
+
+        meta_item: dict[str, Any] = {
+            "PK": {"S": pk},
+            "SK": {"S": SK_META},
+            "event_id": {"S": event.event_id},
+            "source": {"S": event.source},
+            "source_url": {"S": event.source_url},
+            "event_type": {"S": event.event_type},
+            "severity": {"S": event.severity},
+            "latitude": {"N": str(to_decimal(event.latitude))},
+            "longitude": {"N": str(to_decimal(event.longitude))},
+            "observed_at": {"S": observed_iso},
+            "ingested_at": {"S": ingested_iso},
+            "review_status": {"S": "pending"},
+            "link_count": {"N": str(len(links))},
+            "GSI1PK": {"S": "EVENTS"},
+            "GSI1SK": {"S": observed_iso},
+            "ttl": {"N": str(ttl)},
+        }
+
+        transact_items: list[dict[str, Any]] = [
+            {
+                "Put": {
+                    "TableName": self.table_name,
+                    "Item": meta_item,
+                    "ConditionExpression": "attribute_not_exists(SK)",
+                }
+            }
+        ]
+
+        for link in links:
+            transact_items.append(
+                {
+                    "Put": {
+                        "TableName": self.table_name,
+                        "Item": {
+                            "PK": {"S": pk},
+                            "SK": {"S": link_sk(link.shipment_id)},
+                            "event_id": {"S": link.event_id},
+                            "shipment_id": {"S": link.shipment_id},
+                            "distance_km": {"N": str(to_decimal(link.distance_km))},
+                            "match_reason": {"S": link.match_reason},
+                            "rule_version": {"S": link.rule_version},
+                            "created_at": {"S": link.created_at.astimezone(UTC).isoformat()},
+                            "ttl": {"N": str(ttl)},
+                        },
+                    }
+                }
+            )
+
+        try:
+            self._client.transact_write_items(TransactItems=transact_items)
+            return SaveEventOutcome(status="ingested", link_count=len(links))
+        except ClientError as exc:
+            code = exc.response["Error"]["Code"]
+            if code == "TransactionCanceledException":
+                reasons = exc.response.get("CancellationReasons") or []
+                for reason in reasons:
+                    if reason.get("Code") == "ConditionalCheckFailed":
+                        return SaveEventOutcome(status="duplicate", link_count=0)
+                raise StorageError(f"transaction canceled: {reasons}") from exc
+            raise StorageError(str(exc)) from exc
+
+    def list_events(self, limit: int = 50) -> list[EventListItem]:
+        now = datetime.now(UTC)
+        response = self._table.query(
+            IndexName=GSI1_NAME,
+            KeyConditionExpression="GSI1PK = :pk",
+            ExpressionAttributeValues={":pk": "EVENTS"},
+            ScanIndexForward=False,
+            Limit=limit,
+        )
+        events: list[EventListItem] = []
+        for raw in response.get("Items", []):
+            if _is_expired(raw, now):
+                continue
+            if raw.get("SK") != SK_META:
+                continue
+            item = hydrate_item(raw)
+            events.append(
+                EventListItem(
+                    event_id=item["event_id"],
+                    source=item["source"],
+                    source_url=item["source_url"],
+                    event_type=item["event_type"],
+                    severity=item["severity"],
+                    latitude=float(item["latitude"]),
+                    longitude=float(item["longitude"]),
+                    observed_at=item["observed_at"],
+                    review_status=item.get("review_status", "pending"),
+                    link_count=int(item.get("link_count", 0)),
+                    ingested_at=item.get("ingested_at", item["observed_at"]),
+                )
+            )
+        return events
+
+    def get_event_detail(self, event_id: str) -> dict[str, Any]:
+        now = datetime.now(UTC)
+        pk = event_pk(event_id)
+        response = self._table.query(
+            KeyConditionExpression="PK = :pk",
+            ExpressionAttributeValues={":pk": pk},
+            ConsistentRead=True,
+        )
+        meta: dict[str, Any] | None = None
+        links: list[dict[str, Any]] = []
+        summary: dict[str, Any] | None = None
+
+        for raw in response.get("Items", []):
+            if _is_expired(raw, now):
+                continue
+            sk = raw.get("SK", "")
+            if sk == SK_META:
+                meta = hydrate_item(raw)
+            elif isinstance(sk, str) and sk.startswith("LINK#"):
+                links.append(hydrate_item(raw))
+            elif isinstance(sk, str) and sk.startswith("SUMMARY#"):
+                summary = hydrate_item(raw)
+
+        if meta is None:
+            raise EventNotFoundError(event_id)
+
+        links.sort(key=lambda row: row["shipment_id"])
+        payload: dict[str, Any] = {"event": meta, "links": links}
+        if summary is not None:
+            payload["summary"] = summary
+        return payload
+
+    def mark_reviewed(self, event_id: str) -> dict[str, Any]:
+        pk = event_pk(event_id)
+        now = datetime.now(UTC)
+        try:
+            response = self._table.update_item(
+                Key={"PK": pk, "SK": SK_META},
+                UpdateExpression="SET review_status = :status",
+                ConditionExpression="attribute_exists(PK)",
+                ExpressionAttributeValues={":status": "reviewed"},
+                ReturnValues="ALL_NEW",
+            )
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                raise EventNotFoundError(event_id) from exc
+            raise StorageError(str(exc)) from exc
+
+        item = response.get("Attributes") or {}
+        if _is_expired(item, now):
+            raise EventNotFoundError(event_id)
+        return hydrate_item(item)

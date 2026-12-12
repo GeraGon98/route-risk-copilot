@@ -37,6 +37,10 @@ Thumbs.db
 .vscode/
 *.swp
 
+# Local curl payloads
+ingest.json
+ingest-live.json
+
 # Local tools
 .uv/
 

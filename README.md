@@ -8,9 +8,9 @@ Operations teams often learn about external disruptions after routes or orders a
 
 ## Scope (current)
 
-- **Phase 1 (implemented):** `GET /health` on API Gateway HTTP API → Lambda (Python) in `us-east-2`.
-- **Phase 2 (local):** USGS fixture adapter, deterministic matching rule v1, synthetic shipments, labeled metrics (no AWS changes).
-- **Next:** DynamoDB, ingest API, UI, Bedrock (see project plan).
+- **Phase 3 (AWS):** DynamoDB single-table, `POST /demo/ingest` (`fixture`|`live`), shipments/events APIs, structured logs + saved Insights query (`us-east-2`).
+- **Phase 2 (local):** USGS adapter, matching rule v1, synthetic data, labeled metrics.
+- **Next:** UI (Amplify), Bedrock summary (see project plan).
 
 ## Exclusions
 
@@ -27,7 +27,8 @@ app/matching/      Rule v1 (pure)
 app/synthetic/     Seeded demo data generator
 data/fixtures/     Recorded USGS GeoJSON (attributed)
 data/synthetic/    Versioned fictional shipments + labeled cases
-scripts/           Phase 2 CLI (generate, demo, metrics)
+scripts/           Phase 2 CLI, seed_shipments, verify_lambda_bundle
+app/storage/       DynamoDB access layer
 infrastructure/    AWS CDK (TypeScript)
 web/               Static UI (later)
 tests/             pytest
@@ -55,7 +56,7 @@ uv run --locked python -m scripts.phase2 metrics
 
 Copy `.env.example` to `.env` and set your AWS profile and region (never commit `.env`).
 
-## Deploy / destroy (Phase 1)
+## Deploy / destroy (Phase 3)
 
 Prerequisites: Node.js 22+, AWS CLI logged in (`aws login`), CDK CLI via `npx` in `infrastructure/`.
 
@@ -71,11 +72,24 @@ npx cdk diff RouteRiskCopilot
 npm run deploy
 ```
 
-After deploy, open the `HealthUrl` output:
+Seed synthetic shipments (once per table; idempotent):
 
 ```powershell
-curl.exe (aws cloudformation describe-stacks --stack-name RouteRiskCopilot --query "Stacks[0].Outputs[?OutputKey=='HealthUrl'].OutputValue" --output text --profile hackathon-cf --region us-east-2)
+$env:TABLE_NAME = (aws cloudformation describe-stacks --stack-name RouteRiskCopilot --query "Stacks[0].Outputs[?OutputKey=='TableName'].OutputValue" --output text --profile hackathon-cf --region us-east-2)
+uv run python scripts/seed_shipments.py
 ```
+
+Smoke test (use a JSON file for the body on Windows):
+
+```powershell
+$base = (aws cloudformation describe-stacks --stack-name RouteRiskCopilot --query "Stacks[0].Outputs[?OutputKey=='ApiEndpoint'].OutputValue" --output text --profile hackathon-cf --region us-east-2)
+'{"mode":"fixture"}' | Out-File -Encoding ascii ingest.json
+curl.exe -s "$base/health"
+curl.exe -s -X POST "$base/demo/ingest" -H "content-type: application/json" --data-binary "@ingest.json"
+curl.exe -s "$base/events/usgs%23aka2026yltogv"
+```
+
+Event ids in paths must encode `#` as `%23`. Evidencia: `docs/phase3-evidence.md`.
 
 Teardown:
 

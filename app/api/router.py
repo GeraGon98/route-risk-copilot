@@ -1,0 +1,172 @@
+"""HTTP API Lambda handler — Phase 3 routes."""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import UTC, datetime
+from typing import Any
+
+from app.api.ingest import ingest_error_response, run_ingest
+from app.ingestion.usgs import UsgsParseError
+from app.ingestion.usgs_fetch import UsgsFetchError
+from app.matching.config import RULE_VERSION
+from app.storage.dynamodb import (
+    EventNotFoundError,
+    RouteRiskStore,
+    StorageError,
+    TransactionTooLargeError,
+)
+
+SERVICE_NAME = "route-risk-copilot"
+EVENT_ID_PATTERN = re.compile(r"^usgs#[A-Za-z0-9]+$")
+
+JSON_HEADERS = {"content-type": "application/json"}
+
+
+def build_health_body() -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "rule_version": RULE_VERSION,
+        "service": SERVICE_NAME,
+        "time": datetime.now(UTC).isoformat(),
+    }
+
+
+def _parse_body(event: dict[str, Any]) -> dict[str, Any] | None:
+    raw = event.get("body")
+    if raw is None or raw == "":
+        return {}
+    if event.get("isBase64Encoded"):
+        return None
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(parsed, dict):
+        return None
+    return parsed
+
+
+def _json_response(status: int, payload: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "statusCode": status,
+        "headers": JSON_HEADERS,
+        "body": json.dumps(payload),
+    }
+
+
+def _request_id(event: dict[str, Any]) -> str:
+    ctx = event.get("requestContext") or {}
+    return str(ctx.get("requestId") or "")
+
+
+def _log(event_name: str, event: dict[str, Any], **fields: Any) -> None:
+    print(
+        json.dumps(
+            {
+                "event": event_name,
+                "request_id": _request_id(event),
+                **fields,
+            }
+        )
+    )
+
+
+def _path_id(event: dict[str, Any]) -> str | None:
+    params = event.get("pathParameters") or {}
+    raw = params.get("id")
+    if not isinstance(raw, str):
+        return None
+    return raw
+
+
+def _validate_event_id(event_id: str | None) -> str | None:
+    if event_id is None or not EVENT_ID_PATTERN.fullmatch(event_id):
+        return None
+    return event_id
+
+
+def handler(event: dict[str, Any], context: object) -> dict[str, Any]:
+    _ = context
+    http = event.get("requestContext", {}).get("http", {})
+    method = http.get("method", "")
+    path = event.get("rawPath") or event.get("path") or ""
+
+    if method == "GET" and path == "/health":
+        body = build_health_body()
+        _log("health", event, **body)
+        return _json_response(200, body)
+
+    if method == "GET" and path == "/shipments":
+        store = RouteRiskStore()
+        from app.matching.config import DEFAULT_CONFIG
+
+        shipments = store.list_active_shipments(DEFAULT_CONFIG.active_statuses)
+        _log("list_shipments", event, count=len(shipments))
+        return _json_response(200, {"shipments": shipments, "count": len(shipments)})
+
+    if method == "GET" and path == "/events":
+        store = RouteRiskStore()
+        events = store.list_events()
+        payload = {
+            "events": [item.__dict__ for item in events],
+            "count": len(events),
+        }
+        _log("list_events", event, count=len(events))
+        return _json_response(200, payload)
+
+    if method == "GET" and path.startswith("/events/"):
+        store = RouteRiskStore()
+        event_id = _validate_event_id(_path_id(event))
+        if event_id is None:
+            return _json_response(400, {"error": "invalid_event_id"})
+        try:
+            detail = store.get_event_detail(event_id)
+        except EventNotFoundError:
+            return _json_response(404, {"error": "not_found"})
+        _log("get_event", event, event_id=event_id, links=len(detail.get("links", [])))
+        return _json_response(200, detail)
+
+    if method == "POST" and path.endswith("/review") and path.startswith("/events/"):
+        store = RouteRiskStore()
+        event_id = _validate_event_id(_path_id(event))
+        if event_id is None:
+            return _json_response(400, {"error": "invalid_event_id"})
+        try:
+            meta = store.mark_reviewed(event_id)
+        except EventNotFoundError:
+            return _json_response(404, {"error": "not_found"})
+        except StorageError as exc:
+            return _json_response(500, {"error": "storage_error", "message": str(exc)})
+        _log("review_event", event, event_id=event_id)
+        return _json_response(200, {"event": meta})
+
+    if method == "POST" and path == "/demo/ingest":
+        store = RouteRiskStore()
+        body = _parse_body(event)
+        if body is None:
+            return _json_response(400, {"error": "invalid_json"})
+        mode = body.get("mode")
+        if mode not in ("fixture", "live"):
+            return _json_response(400, {"error": "invalid_mode"})
+        try:
+            stats = run_ingest(mode, store=store)
+        except (UsgsFetchError, UsgsParseError, TransactionTooLargeError, StorageError) as exc:
+            status, payload = ingest_error_response(exc)
+            _log("ingest_failed", event, mode=mode, error=payload.get("error"))
+            return _json_response(status, payload)
+        result = stats.to_dict()
+        _log(
+            "ingest",
+            event,
+            mode=mode,
+            events_ingested=stats.events_ingested,
+            events_duplicate=stats.events_duplicate,
+            links_created=stats.links_created,
+            ingest_ms=round(stats.ingest_ms, 2),
+            matching_ms=round(stats.matching_ms, 2),
+        )
+        return _json_response(200, result)
+
+    return _json_response(404, {"error": "not_found"})
