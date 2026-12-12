@@ -545,6 +545,16 @@ class RouteRiskStore:
         ttl = _ttl_epoch(ingested_at)
         pk = event_pk(event_id)
         created_iso = at.astimezone(UTC).isoformat()
+        new_ids = {link.shipment_id for link in links}
+
+        for old in detail["links"]:
+            shipment_id = old.get("shipment_id")
+            if not isinstance(shipment_id, str) or shipment_id in new_ids:
+                continue
+            try:
+                self._table.delete_item(Key={"PK": pk, "SK": link_sk(shipment_id)})
+            except ClientError as exc:
+                raise StorageError(str(exc)) from exc
 
         for link in links:
             item: dict[str, Any] = {

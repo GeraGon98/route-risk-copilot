@@ -11,7 +11,8 @@ from app.api.ingest import run_ingest
 from app.ingestion.usgs import normalize_feature
 from app.matching.config import DEFAULT_CONFIG, DEMO_CALCULATED_AT
 from app.matching.rule import match_event
-from app.storage.dynamodb import EventNotFoundError, RouteRiskStore
+from app.storage.dynamodb import EventNotFoundError, RouteRiskStore, event_pk, link_sk
+from app.storage.serialize import prepare_value
 from scripts.seed_shipments import seed
 from tests.demo_data import minto_fixture_link_count, shipment_file_rows
 
@@ -87,6 +88,37 @@ def test_review_missing_event(dynamodb_table: str) -> None:
     except EventNotFoundError:
         return
     raise AssertionError("expected EventNotFoundError")
+
+
+def test_reconcile_removes_stale_link_rows(dynamodb_table: str) -> None:
+    _seed_all(dynamodb_table)
+    run_ingest("fixture")
+    store = RouteRiskStore()
+    expected = minto_fixture_link_count()
+    pk = event_pk(EVENT_ID)
+    store._table.put_item(
+        Item=prepare_value(
+            {
+                "PK": pk,
+                "SK": link_sk("SHP-STALE"),
+                "event_id": EVENT_ID,
+                "shipment_id": "SHP-STALE",
+                "distance_km": 1.0,
+                "match_reason": "ROUTE_POINT_IN_RADIUS",
+                "rule_version": "v1.0",
+                "created_at": DEMO_CALCULATED_AT.isoformat(),
+                "ttl": 9999999999,
+            }
+        )
+    )
+    assert len(store.get_event_detail(EVENT_ID)["links"]) == expected + 1
+
+    count = store.reconcile_event_links(EVENT_ID, calculated_at=DEMO_CALCULATED_AT)
+    detail = store.get_event_detail(EVENT_ID)
+    assert count == expected
+    assert detail["event"]["link_count"] == expected
+    assert len(detail["links"]) == expected
+    assert all(row["shipment_id"] != "SHP-STALE" for row in detail["links"])
 
 
 def test_transaction_item_count_matches_links(dynamodb_table: str) -> None:
