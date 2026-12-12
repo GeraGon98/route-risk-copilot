@@ -48,9 +48,9 @@ def _max_tokens(profile: str = "summary") -> int:
         cap = 2048
         default = 1800
     else:
-        raw = os.environ.get("BEDROCK_MAX_OUTPUT_TOKENS", "900").strip()
+        raw = os.environ.get("BEDROCK_MAX_OUTPUT_TOKENS", "1100").strip()
         cap = 4096
-        default = 900
+        default = 1100
     try:
         value = int(raw) if raw else default
     except ValueError as exc:

@@ -31,9 +31,15 @@ def _summary_json_for_links(link_ids: list[str], *, severity: str = "medium") ->
     return json.dumps(
         {
             "severity": severity,
+            "event_context": (
+                "Un sismo de magnitud moderada puede alterar tiempos de tránsito y exigir "
+                "precaución en rutas cercanas al epicentro. En esta demo la severidad y el radio "
+                "de 75 km definen qué embarques sintéticos entran en revisión humana, sin afirmar "
+                "daños reales en campo."
+            ),
             "summary": (
-                "Sismo de severidad media con radio de 75 km. "
-                f"Afecta {len(link_ids)} embarques sintéticos enlazados por la regla v1.0."
+                f"La regla v1.0 enlazó {len(link_ids)} embarque(s) sintético(s) por proximidad "
+                "al epicentro o puntos de ruta dentro del radio configurado."
             ),
             "evidence": evidence,
             "recommended_review": ["Confirmar estado del transportista en cada orden citada"],
@@ -95,6 +101,7 @@ def test_validation_coerces_string_lists() -> None:
     raw = json.dumps(
         {
             "severity": "medium",
+            "event_context": "Contexto de prueba sobre riesgo logístico por sismo en datos sintéticos de demo.",
             "summary": "ok",
             "evidence": [{"shipment_id": "SHP-1", "reason": "near"}],
             "recommended_review": "Check carrier",

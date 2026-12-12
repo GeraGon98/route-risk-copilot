@@ -104,9 +104,16 @@ function renderSummary(summary, cacheHit) {
   const limits = (summary.limitations || [])
     .map((l) => `<li>${escapeHtml(l)}</li>`)
     .join("");
+  const contextHtml = summary.event_context
+    ? `<section class="event-context-box" aria-label="Contexto del evento">
+    <h3 class="subhead">Sobre el evento</h3>
+    <p>${escapeHtml(summary.event_context)}</p></section>`
+    : "";
   bodyEl.innerHTML = `
     <header class="modal-head"><h2>${escapeHtml(title)}</h2>
     <span class="badge badge-ai">Generado por IA</span></header>
+    ${contextHtml}
+    <h3 class="subhead">Impacto en órdenes</h3>
     <p class="summary-text">${escapeHtml(summary.summary || "")}</p>
     <h3 class="subhead">Órdenes afectadas citadas (${(summary.evidence || []).length})</h3>
     <ul class="plain-list evidence-list">${evidence}</ul>

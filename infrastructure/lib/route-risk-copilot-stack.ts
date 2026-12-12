@@ -23,7 +23,7 @@ const LAMBDA_BUNDLE = path.join(PROJECT_ROOT, "dist", "lambda_bundle");
 
 const BEDROCK_MODEL_ID = process.env.BEDROCK_MODEL_ID?.trim() ?? "us.amazon.nova-micro-v1:0";
 const BEDROCK_DAILY_INVOCATION_LIMIT = process.env.BEDROCK_DAILY_INVOCATION_LIMIT?.trim() ?? "40";
-const BEDROCK_MAX_OUTPUT_TOKENS = process.env.BEDROCK_MAX_OUTPUT_TOKENS?.trim() ?? "900";
+const BEDROCK_MAX_OUTPUT_TOKENS = process.env.BEDROCK_MAX_OUTPUT_TOKENS?.trim() ?? "1100";
 const BEDROCK_RESOLUTION_MAX_TOKENS =
   process.env.BEDROCK_RESOLUTION_MAX_TOKENS?.trim() ?? "1800";
 

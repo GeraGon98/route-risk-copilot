@@ -21,6 +21,7 @@ class EvidenceItem(BaseModel):
 
 class SummaryPayload(BaseModel):
     severity: Severity
+    event_context: str = Field(min_length=60, max_length=1000)
     summary: str = Field(min_length=1)
     evidence: list[EvidenceItem] = Field(min_length=1)
     recommended_review: list[str] = Field(min_length=1)

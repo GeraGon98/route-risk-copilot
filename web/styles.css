@@ -567,6 +567,23 @@ th {
   margin-top: var(--space-3);
 }
 
+.event-context-box {
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  margin-top: var(--space-3);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.event-context-box .subhead {
+  margin-top: 0;
+}
+
+.event-context-box p {
+  margin: 0;
+  line-height: 1.5;
+}
+
 .limitations-box {
   border: 1px solid var(--warn);
   border-radius: var(--radius-sm);

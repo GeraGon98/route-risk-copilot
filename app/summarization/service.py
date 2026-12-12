@@ -96,6 +96,7 @@ def _public_summary(record: dict[str, Any], *, stale: bool = False) -> dict[str,
     return {
         "status": record.get("status", "complete"),
         "severity": record["severity"],
+        "event_context": record.get("event_context"),
         "summary": record["summary"],
         "evidence": record["evidence"],
         "recommended_review": record["recommended_review"],

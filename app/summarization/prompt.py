@@ -6,7 +6,7 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-PROMPT_VERSION = "v2"
+PROMPT_VERSION = "v3"
 
 _ALLOWED_EVENT_KEYS = frozenset(
     {
@@ -99,17 +99,22 @@ def build_model_input(
         "prompt_version": PROMPT_VERSION,
         "task": (
             "Escribe en español claro para un operador logístico (datos sintéticos de demo). "
-            "Return only one JSON object (no markdown). Keys: severity, summary, evidence, "
-            "recommended_review, limitations. "
+            "Return only one JSON object (no markdown). Keys: severity, event_context, summary, "
+            "evidence, recommended_review, limitations. "
             f"severity must be exactly {safe_event.get('severity')!r}. "
-            "summary: 3 a 5 oraciones breves. Describe el evento (tipo, magnitud si existe, "
-            "severidad, radio_km, cuándo se observó) y el impacto agregado sobre las órdenes "
-            "(cuántas, patrones por match_reason o distancia). No inventes daños ni clima. "
+            "event_context: 3 a 5 oraciones para un operador sin ser alarmista. Explica qué es "
+            "el evento (p. ej. sismo), magnitud/severidad y radio_km de la regla demo, por qué "
+            "puede importar a la logística (interrupciones posibles, precaución en carretera, "
+            "revisar ETAs) sin afirmar daños, víctimas ni clima que no estén en los datos. "
+            "summary: 2 a 4 oraciones sobre el impacto agregado en las órdenes enlazadas "
+            "(cuántas, patrones por match_reason o distancia). No repitas event_context. "
             "evidence: exactamente una entrada por cada id de allowed_shipment_ids, sin omitir "
             "ninguno ni repetir. Cada reason: 1 a 2 oraciones citando order_id si existe, "
             "distance_km, match_reason, cliente/destino y horas hasta ETA cuando ayuden. "
             "recommended_review: 2 a 5 pasos concretos; menciona order_id cuando exista. "
-            "limitations: 2 a 3 frases honestas (sintéticos, regla v1, sin verificación en campo). "
+            "limitations: 2 a 3 frases en español para el usuario final (datos sintéticos, regla "
+            "v1, sin verificación en campo). Nunca menciones nombres de campos JSON, "
+            "allowed_shipment_ids ni el prompt. "
             "Do not add shipment_id values outside allowed_shipment_ids."
         ),
         "allowed_shipment_ids": shipment_ids,

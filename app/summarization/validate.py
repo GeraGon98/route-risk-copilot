@@ -12,6 +12,17 @@ from pydantic import ValidationError
 from app.summarization.contract import SummaryPayload
 
 _JSON_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
+_LIMITATION_LEAK_MARKERS = (
+    "allowed_shipment",
+    "prompt_version",
+    "output_schema",
+    "json object",
+    "shipment_id values outside",
+)
+_DEFAULT_LIMITATIONS = (
+    "Datos sintéticos de demo; no reflejan condiciones reales de ruta ni infraestructura.",
+    "La regla v1.0 solo usa distancia y ETA; no confirma daños ni cierres de vía.",
+)
 
 
 class SummaryValidationError(ValueError):
@@ -32,6 +43,23 @@ def _extract_json(text: str) -> str:
     if start < 0 or end <= start:
         raise SummaryValidationError("no_json_object")
     return stripped[start : end + 1]
+
+
+def _scrub_limitations(items: list[str]) -> list[str]:
+    cleaned: list[str] = []
+    for raw in items:
+        text = raw.strip()
+        if not text:
+            continue
+        low = text.lower()
+        if any(marker in low for marker in _LIMITATION_LEAK_MARKERS):
+            continue
+        cleaned.append(text)
+    if len(cleaned) < 1:
+        cleaned = list(_DEFAULT_LIMITATIONS)
+    elif len(cleaned) < 2:
+        cleaned.append(_DEFAULT_LIMITATIONS[1])
+    return cleaned[:4]
 
 
 def _coerce_string_list(value: Any) -> Any:
@@ -69,5 +97,8 @@ def validate_summary_text(
 
     if seen != set(allowed_shipment_ids):
         raise SummaryValidationError("incomplete_evidence")
+
+    scrubbed_limits = _scrub_limitations(payload.limitations)
+    payload = payload.model_copy(update={"limitations": scrubbed_limits})
 
     return ValidatedSummary(payload=payload, raw_text=raw_json)
