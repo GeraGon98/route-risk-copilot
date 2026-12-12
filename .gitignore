@@ -41,6 +41,9 @@ Thumbs.db
 ingest.json
 ingest-live.json
 
+# Generated at publish (contains API URL)
+web/config.js
+
 # Local tools
 .uv/
 

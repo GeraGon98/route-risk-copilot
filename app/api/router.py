@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Any
 
@@ -110,7 +111,7 @@ def handler(event: dict[str, Any], context: object) -> dict[str, Any]:
         store = RouteRiskStore()
         events = store.list_events()
         payload = {
-            "events": [item.__dict__ for item in events],
+            "events": [asdict(item) for item in events],
             "count": len(events),
         }
         _log("list_events", event, count=len(events))

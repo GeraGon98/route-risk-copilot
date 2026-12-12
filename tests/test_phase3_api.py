@@ -123,3 +123,63 @@ def test_review_flow(dynamodb_table: str) -> None:
     )
     assert reviewed["statusCode"] == 200
     assert json.loads(reviewed["body"])["event"]["review_status"] == "reviewed"
+
+
+def test_list_events_after_minto_ingest(dynamodb_table: str) -> None:
+    _seed(dynamodb_table)
+    router.handler(_http_event("POST", "/demo/ingest", body={"mode": "fixture"}), None)
+    result = router.handler(_http_event("GET", "/events"), None)
+    assert result["statusCode"] == 200
+    body = json.loads(result["body"])
+    assert body["count"] == 1
+    row = body["events"][0]
+    assert row["event_id"] == EVENT_ID
+    assert row["link_count"] == 9
+    assert row["review_status"] == "pending"
+    assert "source_url" in row
+
+    detail = router.handler(
+        _http_event("GET", f"/events/{EVENT_ID}", path_id=EVENT_ID),
+        None,
+    )
+    links = json.loads(detail["body"])["links"]
+    assert len(links) == 9
+
+
+def test_duplicate_fixture_ingest_no_extra_links(dynamodb_table: str) -> None:
+    _seed(dynamodb_table)
+    first = router.handler(
+        _http_event("POST", "/demo/ingest", body={"mode": "fixture"}),
+        None,
+    )
+    assert json.loads(first["body"])["links_created"] == 9
+    second = router.handler(
+        _http_event("POST", "/demo/ingest", body={"mode": "fixture"}),
+        None,
+    )
+    dup = json.loads(second["body"])
+    assert dup["events_duplicate"] == 1
+    assert dup["links_created"] == 0
+    assert dup["events_ingested"] == 0
+
+    listed = json.loads(router.handler(_http_event("GET", "/events"), None)["body"])
+    assert listed["count"] == 1
+    assert listed["events"][0]["link_count"] == 9
+
+
+def test_review_persisted_on_get(dynamodb_table: str) -> None:
+    _seed(dynamodb_table)
+    router.handler(_http_event("POST", "/demo/ingest", body={"mode": "fixture"}), None)
+    router.handler(
+        _http_event("POST", f"/events/{EVENT_ID}/review", path_id=EVENT_ID),
+        None,
+    )
+    detail = json.loads(
+        router.handler(
+            _http_event("GET", f"/events/{EVENT_ID}", path_id=EVENT_ID),
+            None,
+        )["body"]
+    )
+    assert detail["event"]["review_status"] == "reviewed"
+    listed = json.loads(router.handler(_http_event("GET", "/events"), None)["body"])
+    assert listed["events"][0]["review_status"] == "reviewed"

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RouteRisk Copilot — demo</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="config.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div>
+        <h1>RouteRisk Copilot</h1>
+        <p class="subtitle">
+          Señales públicas (USGS) vinculadas a embarques sintéticos con reglas
+          deterministas.
+        </p>
+      </div>
+      <div class="badges" aria-label="Avisos de demo">
+        <span class="badge badge-warn">Datos sintéticos</span>
+        <span class="badge">Regla v1.0</span>
+      </div>
+    </header>
+
+    <p id="banner" class="banner hidden" role="status"></p>
+
+    <main class="layout">
+      <section class="panel" aria-labelledby="shipments-heading">
+        <p class="panel-sub" id="shipments-status">Cargando embarques…</p>
+        <div class="panel-head">
+          <h2 id="shipments-heading">Embarques activos</h2>
+          <button type="button" id="refresh-shipments" class="btn secondary">
+            Actualizar
+          </button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Estado</th>
+                <th scope="col">ETA</th>
+                <th scope="col">Destino</th>
+              </tr>
+            </thead>
+            <tbody id="shipments-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="events-heading">
+        <div class="panel-head">
+          <h2 id="events-heading">Eventos ingeridos</h2>
+          <button type="button" id="ingest-btn" class="btn primary">
+            Ingerir alerta (grabada)
+          </button>
+        </div>
+        <p id="ingest-status" class="panel-sub"></p>
+        <ul id="events-list" class="event-list"></ul>
+        <p id="events-empty" class="empty hidden">Aún no hay eventos. Usa el botón de ingesta.</p>
+      </section>
+
+      <section
+        class="panel panel-detail hidden"
+        id="detail-panel"
+        aria-labelledby="detail-heading"
+      >
+        <div class="panel-head">
+          <h2 id="detail-heading">Detalle del evento</h2>
+          <button type="button" id="review-btn" class="btn primary">
+            Marcar revisada
+          </button>
+        </div>
+        <div id="detail-meta" class="detail-meta"></div>
+        <h3 class="evidence-title">
+          Evidencia
+          <span class="badge badge-muted">Calculado por regla</span>
+        </h3>
+        <ul id="links-list" class="links-list"></ul>
+      </section>
+    </main>
+  </body>
+</html>

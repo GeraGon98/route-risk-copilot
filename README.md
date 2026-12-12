@@ -8,9 +8,10 @@ Operations teams often learn about external disruptions after routes or orders a
 
 ## Scope (current)
 
-- **Phase 3 (AWS):** DynamoDB single-table, `POST /demo/ingest` (`fixture`|`live`), shipments/events APIs, structured logs + saved Insights query (`us-east-2`).
+- **Phase 4 (demo UI):** static `web/` on Amplify Hosting (`demo` branch), ZIP publish script, CORS to Amplify origin (`us-east-2`).
+- **Phase 3 (AWS):** DynamoDB single-table, `POST /demo/ingest` (`fixture`|`live`), shipments/events APIs, structured logs + saved Insights query.
 - **Phase 2 (local):** USGS adapter, matching rule v1, synthetic data, labeled metrics.
-- **Next:** UI (Amplify), Bedrock summary (see project plan).
+- **Next:** Bedrock summary (P1) after L4 browser validation.
 
 ## Exclusions
 
@@ -30,7 +31,7 @@ data/synthetic/    Versioned fictional shipments + labeled cases
 scripts/           Phase 2 CLI, seed_shipments, verify_lambda_bundle
 app/storage/       DynamoDB access layer
 infrastructure/    AWS CDK (TypeScript)
-web/               Static UI (later)
+web/               Static UI (Amplify)
 tests/             pytest
 docs/              architecture notes
 ```
@@ -90,6 +91,28 @@ curl.exe -s "$base/events/usgs%23aka2026yltogv"
 ```
 
 Event ids in paths must encode `#` as `%23`. Evidencia: `docs/phase3-evidence.md`.
+
+## Phase 4 — UI y publicación
+
+Tras desplegar el stack (incluye app Amplify vacía y CORS hacia `WebUrl`):
+
+```powershell
+cd infrastructure
+$env:AWS_PROFILE = "hackathon-cf"
+$env:CDK_DEFAULT_REGION = "us-east-2"
+npm run deploy
+
+cd ..
+uv run python scripts/publish_web.py --profile hackathon-cf --region us-east-2
+```
+
+Abre el output `WebUrl`. Guion: ver 22 embarques activos → **Ingerir alerta (grabada)** → detalle Minto con 9 enlaces y enlace USGS → **Marcar revisada** → recargar (persiste). Segunda ingesta debe mostrar duplicado sin enlaces nuevos.
+
+Republicar solo la UI: repetir `publish_web.py` (no hace falta redesplegar la API).
+
+Desarrollo local del frontend: copia `web/config.example.js` → `web/config.js` con tu `ApiEndpoint`; sirve `web/` con cualquier servidor estático. Para CORS desde localhost, redeploy con `$env:CORS_ALLOW_ORIGIN="http://127.0.0.1:8080"`.
+
+Evidencia y costos P0: `docs/phase4-evidence.md`, diagrama en `docs/architecture.md`.
 
 Teardown:
 

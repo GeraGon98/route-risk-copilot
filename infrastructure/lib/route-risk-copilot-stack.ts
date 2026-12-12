@@ -1,4 +1,5 @@
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
+import { CfnApp, CfnBranch } from "aws-cdk-lib/aws-amplify";
 import { CorsHttpMethod, HttpApi, HttpMethod, CfnStage } from "aws-cdk-lib/aws-apigatewayv2";
 import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
 import { AttributeType, Billing, TableV2 } from "aws-cdk-lib/aws-dynamodb";
@@ -21,6 +22,31 @@ export class RouteRiskCopilotStack extends Stack {
     super(scope, id, props);
 
     const corsAllowOrigin = process.env.CORS_ALLOW_ORIGIN?.trim() ?? "";
+
+    const webApp = new CfnApp(this, "Web", {
+      name: "route-risk-copilot-web",
+      platform: "WEB",
+      customRules: [
+        {
+          source: "/<*>",
+          target: "/index.html",
+          status: "404-200",
+        },
+      ],
+    });
+
+    new CfnBranch(this, "WebDemoBranch", {
+      appId: webApp.attrAppId,
+      branchName: "demo",
+      enableAutoBuild: false,
+      stage: "PRODUCTION",
+    });
+
+    const webUrl = `https://demo.${webApp.attrAppId}.amplifyapp.com`;
+    const corsOrigins: string[] = [webUrl];
+    if (corsAllowOrigin && !corsOrigins.includes(corsAllowOrigin)) {
+      corsOrigins.push(corsAllowOrigin);
+    }
 
     const logGroup = new LogGroup(this, "ApiLogs", {
       retention: RetentionDays.ONE_WEEK,
@@ -99,20 +125,12 @@ export class RouteRiskCopilotStack extends Stack {
     );
 
     const httpApi = new HttpApi(this, "HttpApi", {
-      description: "RouteRisk Copilot public API (Phase 3)",
-      ...(corsAllowOrigin
-        ? {
-            corsPreflight: {
-              allowOrigins: [corsAllowOrigin],
-              allowMethods: [
-                CorsHttpMethod.GET,
-                CorsHttpMethod.POST,
-                CorsHttpMethod.OPTIONS,
-              ],
-              allowHeaders: ["content-type"],
-            },
-          }
-        : {}),
+      description: "RouteRisk Copilot public API (Phase 3–4)",
+      corsPreflight: {
+        allowOrigins: corsOrigins,
+        allowMethods: [CorsHttpMethod.GET, CorsHttpMethod.POST, CorsHttpMethod.OPTIONS],
+        allowHeaders: ["content-type"],
+      },
     });
 
     const defaultStage = httpApi.defaultStage?.node.defaultChild as CfnStage | undefined;
@@ -159,5 +177,8 @@ export class RouteRiskCopilotStack extends Stack {
     new CfnOutput(this, "ApiEndpoint", { value: httpApi.apiEndpoint! });
     new CfnOutput(this, "HealthUrl", { value: healthUrl });
     new CfnOutput(this, "TableName", { value: table.tableName });
+    new CfnOutput(this, "AmplifyAppId", { value: webApp.attrAppId });
+    new CfnOutput(this, "AmplifyBranch", { value: "demo" });
+    new CfnOutput(this, "WebUrl", { value: webUrl });
   }
 }
