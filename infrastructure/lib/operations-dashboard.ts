@@ -173,7 +173,7 @@ export class OperationsDashboard extends Construct {
           "| parse @message /\"published\":\\s*(?<published>\\d+)/",
           "| parse @message /\"skipped_existing_meta\":\\s*(?<skipped>\\d+)/",
           "| parse @message /\"send_failures\":\\s*(?<failures>\\d+)/",
-          "| stats sum(published) as published, sum(skipped) as skipped_existing, sum(failures) as send_failures",
+          "| stats sum(published) as total_published, sum(skipped) as skipped_existing, sum(failures) as send_failures",
         ].join("\n"),
         12,
         LogQueryVisualizationType.BAR,
