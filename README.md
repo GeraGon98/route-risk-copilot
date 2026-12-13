@@ -1,6 +1,6 @@
 # RouteRisk Copilot
 
-**Demo (Amplify):** https://demo.d1imdkeaxdmk0q.amplifyapp.com
+**Demo (Amplify):** use stack output `WebUrl` after deploy (example from last zero-deploy: `https://demo.d67iybag7b2kp.amplifyapp.com`)
 
 Hackathon prototype on AWS: ingest public disruption signals (USGS earthquakes), deterministically link them to **synthetic** shipments, and optionally explain precomputed evidence with Amazon Bedrock.
 
@@ -45,7 +45,7 @@ Hackathon metrics with dates and conditions: [`docs/phase8-delivery.md`](docs/ph
 
 - **FREE plan** project: DynamoDB on-demand at demo scale, Lambda/SQS/Scheduler within free-tier bands, Amplify hosting for static files.
 - **Bedrock:** pay-per-use per summary/suggest call; capped at **40 invocations/day** in app config (shared summary + resolution).
-- **After demo window:** run `npm run destroy` in `infrastructure/` and confirm empty stacks (see PLAN D6).
+- **After demo window:** run teardown in [Deploy from zero](#deploy-from-zero-full-stack--site) and confirm no `RouteRiskCopilot` stack in CloudFormation.
 
 ## Limitations
 
@@ -70,7 +70,7 @@ app/matching/      Rule v1 (pure)
 app/synthetic/     Seeded demo data generator
 data/fixtures/     Recorded USGS GeoJSON (attributed)
 data/synthetic/    Versioned fictional shipments + labeled cases
-scripts/           Phase 2 CLI, seed_shipments, verify_lambda_bundle
+scripts/           seed_shipments, publish_web, build_lambda_bundle, …
 app/storage/       DynamoDB access layer
 infrastructure/    AWS CDK (TypeScript)
 web/               Static UI (Amplify)
@@ -80,8 +80,9 @@ docs/              architecture notes
 
 ## Local development (Windows)
 
+From the **repository root** (folder that contains `app/`, `web/`, `infrastructure/`):
+
 ```powershell
-cd route-risk-copilot
 uv sync
 uv run ruff check .
 uv run pytest
@@ -95,74 +96,130 @@ uv run --locked python -m scripts.phase2 demo
 uv run --locked python -m scripts.phase2 metrics
 ```
 
-`demo` prints match links for the recorded Minto USGS fixture against `data/synthetic/shipments.json` and shows fictional order context separately. `metrics` reports precision/recall on the hand-labeled synthetic set only.
+`demo` prints match links for the recorded Minto USGS fixture against `data/synthetic/shipments.json`. `metrics` reports precision/recall on the hand-labeled synthetic set only.
 
-Copy `.env.example` to `.env` and set your AWS profile and region (never commit `.env`).
+Optional: copy `.env.example` → `.env` for local defaults (never commit `.env`).
 
-## Deploy / destroy (Phase 3)
+---
 
-Prerequisites: Node.js 22+, AWS CLI logged in (`aws login`), CDK CLI via `npx` in `infrastructure/`.
+## Deploy from zero (full stack + site)
+
+Use a single AWS profile and **`us-east-2`** for this project. Replace `hackathon-cf` with your profile name.
+
+### Prerequisites
+
+- [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) **2.32+** with `aws login` completed: `aws sts get-caller-identity --profile hackathon-cf`
+- **Node.js 22+** and **uv** (Python 3.12)
+- Git clone of this repo; all commands below assume the **repository root** unless noted
+
+### 1. Python deps and Lambda bundle
+
+CDK packages `dist/lambda_bundle` for Lambda (ARM64). Build it before the first deploy (required on Windows / OneDrive; CI does the same):
+
+```powershell
+uv sync
+uv run python scripts/build_lambda_bundle.py
+uv run python scripts/verify_lambda_bundle.py
+```
+
+### 2. Deploy AWS (CDK)
 
 ```powershell
 cd infrastructure
 npm ci
 $env:AWS_PROFILE = "hackathon-cf"
-$env:CDK_DEFAULT_ACCOUNT = (aws sts get-caller-identity --query Account --output text)
 $env:CDK_DEFAULT_REGION = "us-east-2"
-
-npx cdk bootstrap   # once per account/region
-npx cdk diff RouteRiskCopilot
+$env:CDK_DEFAULT_ACCOUNT = (aws sts get-caller-identity --profile hackathon-cf --query Account --output text)
+npx cdk bootstrap aws://$env:CDK_DEFAULT_ACCOUNT/us-east-2   # once per account/region
 npm run deploy
+cd ..
 ```
 
-Seed synthetic shipments (once per table; idempotent):
+Stack name: **`RouteRiskCopilot`**. Note outputs `ApiEndpoint`, `WebUrl`, `AmplifyAppId`, `TableName`.
+
+### 3. Seed synthetic shipments
+
+From **repository root**:
 
 ```powershell
+$env:AWS_PROFILE = "hackathon-cf"
+$env:AWS_REGION = "us-east-2"
 $env:TABLE_NAME = (aws cloudformation describe-stacks --stack-name RouteRiskCopilot --query "Stacks[0].Outputs[?OutputKey=='TableName'].OutputValue" --output text --profile hackathon-cf --region us-east-2)
 uv run python scripts/seed_shipments.py
 ```
 
-Smoke test (use a JSON file for the body on Windows):
+Idempotent: safe to re-run. Does not load USGS events (step 4).
+
+### 4. API smoke test
 
 ```powershell
 $base = (aws cloudformation describe-stacks --stack-name RouteRiskCopilot --query "Stacks[0].Outputs[?OutputKey=='ApiEndpoint'].OutputValue" --output text --profile hackathon-cf --region us-east-2)
-'{"mode":"fixture"}' | Out-File -Encoding ascii ingest.json
 curl.exe -s "$base/health"
+'{"mode":"fixture"}' | Out-File -Encoding ascii ingest.json
 curl.exe -s -X POST "$base/demo/ingest" -H "content-type: application/json" --data-binary "@ingest.json"
 curl.exe -s "$base/events/usgs%23aka2026yltogv"
 ```
 
-Event ids in paths must encode `#` as `%23`. Evidencia: `docs/phase3-evidence.md`.
+Event ids in URLs must encode `#` as `%23`. Expect `health` OK, ingest JSON with links, event detail with `links`.
 
-## Phase 4 — UI y publicación
+### 5. Publish static UI to Amplify
 
-Tras desplegar el stack (incluye app Amplify vacía y CORS hacia `WebUrl`):
+`publish_web.py` zips `web/`, injects `config.js` with `ApiEndpoint`, and deploys to the Amplify **demo** branch created by CDK:
+
+```powershell
+uv run python scripts/publish_web.py --profile hackathon-cf --region us-east-2
+```
+
+Open **`WebUrl`** from stack outputs (or README demo link after first deploy). The site will not work until this step runs.
+
+Republish UI only (no API redeploy): repeat step 5.
+
+**Local UI dev:** copy `web/config.example.js` → `web/config.js` with your API base; serve `web/` statically. For browser CORS from localhost, redeploy CDK once with `$env:CORS_ALLOW_ORIGIN="http://127.0.0.1:8080"` in step 2.
+
+### 6. Browser check (manual)
+
+**Events** → Minto earthquake → **Resumen IA** → **Ver mapa** → **Resolver** → **Marcar revisada**. Chips: “Datos sintéticos”, “Calculado por regla v1.0”.
+
+Video script: `docs/phase8-delivery.md` (platform copy); timing script in team workspace `curso_aws/Guion-video-route-risk.md`.
+
+Reset Minto IA suggestions before a demo recording:
+
+```powershell
+uv run python scripts/reset_event_resolutions.py
+```
+
+(requires `TABLE_NAME` as in step 3)
+
+### Teardown (destroy all AWS resources)
+
+From **repository root**:
 
 ```powershell
 cd infrastructure
 $env:AWS_PROFILE = "hackathon-cf"
 $env:CDK_DEFAULT_REGION = "us-east-2"
-npm run deploy
-
+$env:CDK_DEFAULT_ACCOUNT = (aws sts get-caller-identity --profile hackathon-cf --query Account --output text)
+npm run destroy
 cd ..
-uv run python scripts/publish_web.py --profile hackathon-cf --region us-east-2
 ```
 
-Open `WebUrl`. Demo path: **Events** → Minto earthquake → **Resumen IA** → **Ver mapa** → **Resolver** on orders → **Marcar revisada**. Optional: `POST /demo/ingest` with `fixture` or live USGS feed. Video script (Spanish, ≤5 min): platform copy in `docs/phase8-delivery.md`; full timing script in team workspace `curso_aws/Guion-video-route-risk.md`.
+Confirm in CloudFormation that stack `RouteRiskCopilot` is gone. Amplify app and DynamoDB table are removed with the stack.
 
-Reset Minto suggestions/decisions before recording: `uv run python scripts/reset_event_resolutions.py` (see script `--help`).
-
-Republicar solo la UI: repetir `publish_web.py` (no hace falta redesplegar la API).
-
-Desarrollo local del frontend: copia `web/config.example.js` → `web/config.js` con tu `ApiEndpoint`; sirve `web/` con cualquier servidor estático. Para CORS desde localhost, redeploy con `$env:CORS_ALLOW_ORIGIN="http://127.0.0.1:8080"`.
-
-Evidencia y costos P0: `docs/phase4-evidence.md`, diagrama en `docs/architecture.md`.
-
-Teardown:
+**If a later `npm run deploy` fails** with `ScheduleGroup` `route-risk-ingest` already exists: the group can outlive a failed or partial destroy. Wait until it finishes deleting, or run:
 
 ```powershell
-npm run destroy
+aws scheduler delete-schedule-group --name route-risk-ingest --profile hackathon-cf --region us-east-2
 ```
+
+Then deploy again. After a full successful destroy+deploy, `WebUrl` and `ApiEndpoint` **change** — always republish the UI (step 5) and update bookmarks.
+
+### Re-deploy after teardown
+
+Repeat steps **1 → 5**. Re-seed and re-ingest (steps 3–4); previous table data is lost on destroy.
+
+Further evidence: `docs/phase3-evidence.md`, `docs/phase4-evidence.md`, `docs/architecture.md`.
+
+---
 
 ## License
 

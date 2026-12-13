@@ -1,6 +1,6 @@
 # Phase 8 — Delivery checklist (2026-12-13)
 
-Live demo: https://demo.d1imdkeaxdmk0q.amplifyapp.com  
+Live demo (after 2026-12-13 zero-deploy): https://demo.d67iybag7b2kp.amplifyapp.com  
 Repository: https://github.com/GeraGon98/route-risk-copilot  
 
 ## Measured metrics (PLAN §5)
@@ -70,4 +70,10 @@ UI chips: “Datos sintéticos”, “Calculado por regla v1.0”, “Generado p
 
 ## Zero deploy from README only
 
-Not re-validated end-to-end on a clean machine in Phase 8; smoke path documented in README (bootstrap, deploy, seed, publish_web). Mark PLAN item when repeated once before submission.
+Checklist: [`README.md`](../README.md) section **Deploy from zero (full stack + site)** — steps 1–5 (bundle → CDK → seed → ingest smoke → `publish_web.py`).
+
+| Validation run | Result |
+|---|---|
+| 2026-12-13 | **OK:** `destroy` → bundle → `deploy` → seed 150 → fixture ingest (4 links) → `publish_web` job 1. Fix: orphan Scheduler group `route-risk-ingest` deleted manually when redeploy failed. New `WebUrl` / API endpoints (stack recreated). |
+
+PLAN Fase 8 “Desplegar desde cero”: validated against README on this date.
