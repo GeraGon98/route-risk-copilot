@@ -148,7 +148,7 @@ cd ..
 uv run python scripts/publish_web.py --profile hackathon-cf --region us-east-2
 ```
 
-Open `WebUrl`. Demo path: **Events** → Minto earthquake → **Resumen IA** → **Ver mapa** → **Resolver** on orders → **Marcar revisada**. Optional: `POST /demo/ingest` with `fixture` or live USGS feed. Video script: [`../Guion-video-route-risk.md`](../Guion-video-route-risk.md) in the `curso_aws` workspace folder.
+Open `WebUrl`. Demo path: **Events** → Minto earthquake → **Resumen IA** → **Ver mapa** → **Resolver** on orders → **Marcar revisada**. Optional: `POST /demo/ingest` with `fixture` or live USGS feed. Video script (Spanish, ≤5 min): platform copy in `docs/phase8-delivery.md`; full timing script in team workspace `curso_aws/Guion-video-route-risk.md`.
 
 Reset Minto suggestions/decisions before recording: `uv run python scripts/reset_event_resolutions.py` (see script `--help`).
 
