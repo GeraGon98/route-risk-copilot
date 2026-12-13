@@ -8,20 +8,58 @@ Hackathon prototype on AWS: ingest public disruption signals (USGS earthquakes),
 
 Operations teams often learn about external disruptions after routes or orders are affected. A public feed does not say which active shipments matter; this MVP shows a traceable rule-based link plus human review.
 
-## Scope (current)
+## Scope (shipped)
 
-- **Phase 6.5 (operations console):** ES modules under `web/js/`, KPIs + tabs (órdenes/eventos), modales nativos, labels USGS en API/UI; `publish_web.py` empaqueta todo `web/` excepto `config.js`.
-- **Phase 4 (demo UI):** static `web/` on Amplify Hosting (`demo` branch), ZIP publish script, CORS to Amplify origin (`us-east-2`).
-- **Phase 6:** EventBridge Scheduler → Lambda productor (USGS feed 4.5+/24h) → SQS → Lambda matching; DLQ + alarma; `POST /demo/ingest` sigue síncrono.
-- **Phase 3 (AWS):** DynamoDB single-table, `POST /demo/ingest` (`fixture`|`live`), shipments/events APIs, structured logs + saved Insights query.
-- **Phase 2 (local):** USGS adapter, matching rule v1, synthetic data, labeled metrics.
-- **Next:** Bedrock summary (P1) after L4 browser validation.
+| Phase | Capability |
+|---|---|
+| P0 | USGS ingest, rule v1 matching, DynamoDB, HTTP API, Amplify UI |
+| P1 | Bedrock event summaries (cached, daily quota) |
+| P2 | EventBridge Scheduler → SQS → async match worker + DLQ |
+| P3 | CloudWatch dashboard `RouteRisk-Operations`, CI (ruff, pytest, CDK synth, gitleaks) |
+| UX | Orders/events tabs, map modal, resolution copilot per affected order (7.5) |
+
+Console copy is Spanish; this README is English for judges and GitHub.
+
+## Architecture
+
+See [`docs/architecture.md`](docs/architecture.md) and the mermaid diagram in the workspace execution plan.
+
+**AWS (region `us-east-2`):** Amplify Hosting · API Gateway HTTP API · Lambda (API, ingest producer, match consumer) · DynamoDB (single table, TTL) · EventBridge Scheduler · SQS + DLQ · Amazon Bedrock (Nova Micro) · CloudWatch Logs + dashboard.
+
+## What is synthetic, public, rule-based, and AI-generated
+
+| Kind | Source | In the demo |
+|---|---|---|
+| **Public** | [USGS](https://earthquake.usgs.gov/) GeoJSON | Real earthquake events (time, magnitude, coordinates) |
+| **Synthetic** | `data/synthetic/shipments.json` (seed 42) | Fictional orders, customers, ETAs, route points |
+| **Rule** | `app/matching/rule.py` v1.0 | `LINK#` rows: `distance_km`, `match_reason`; no LLM |
+| **AI** | Amazon Bedrock | Event summary and per-order **suggestions** only; operators save **decisions** |
+
+The UI labels these layers explicitly. Bedrock output is schema-validated; suggestions do not execute carrier actions.
+
+## Results (measured)
+
+Hackathon metrics with dates and conditions: [`docs/phase8-delivery.md`](docs/phase8-delivery.md). Labeled matching on synthetic data: precision/recall **1.0 / 1.0** (18 cases, not real-world performance).
+
+## Estimated cost (hackathon account)
+
+- **FREE plan** project: DynamoDB on-demand at demo scale, Lambda/SQS/Scheduler within free-tier bands, Amplify hosting for static files.
+- **Bedrock:** pay-per-use per summary/suggest call; capped at **40 invocations/day** in app config (shared summary + resolution).
+- **After demo window:** run `npm run destroy` in `infrastructure/` and confirm empty stacks (see PLAN D6).
+
+## Limitations
+
+- Synthetic shipments only; no TMS, GPS, or road-closure data.
+- Matching is geodesic radius + ETA window, not real routing or damage models.
+- USGS place names are shown in the UI but are not fed verbatim into Bedrock prompts (allow-listed fields only).
+- Resolution suggestions may truncate when more than 10 links match (UI warning).
+- English README; Spanish operator UI.
 
 ## Exclusions
 
 - Real logistics data, carrier integrations, or automated shipment actions.
 - RAG, multi-agent flows, fine-tuning, Kubernetes.
-- Production-grade auth (optional later).
+- Production-grade auth (Cognito deferred).
 
 ## Repository layout
 
@@ -110,7 +148,9 @@ cd ..
 uv run python scripts/publish_web.py --profile hackathon-cf --region us-east-2
 ```
 
-Abre el output `WebUrl`. Guion: ver la lista de embarques activos (demo ~150 cargados) → **Ingerir alerta (grabada)** → detalle Minto con enlaces y enlace USGS → **Marcar revisada** → recargar (persiste). Segunda ingesta debe mostrar duplicado sin enlaces nuevos.
+Open `WebUrl`. Demo path: **Events** → Minto earthquake → **Resumen IA** → **Ver mapa** → **Resolver** on orders → **Marcar revisada**. Optional: `POST /demo/ingest` with `fixture` or live USGS feed. Video script: [`../Guion-video-route-risk.md`](../Guion-video-route-risk.md) in the `curso_aws` workspace folder.
+
+Reset Minto suggestions/decisions before recording: `uv run python scripts/reset_event_resolutions.py` (see script `--help`).
 
 Republicar solo la UI: repetir `publish_web.py` (no hace falta redesplegar la API).
 
