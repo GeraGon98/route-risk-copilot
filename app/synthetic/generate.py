@@ -114,6 +114,8 @@ def _route_for_event_anchor(
             extra=[_point(65.0, -148.5)],
             note=None,
         )
+    if "Suchiate" in place or "Barra de Suchiate" in place:
+        return corridor(14.9, -92.35, 15.8, -92.1)
     if "Mexico" in place or "Luque" in place:
         return corridor(16.853, -99.909, 17.073, -96.726)
     if "Reykjanes" in place or ("Ridge" in place and 55 < lat < 62):
@@ -146,6 +148,12 @@ def _route_for_event_anchor(
         return corridor(61.218, -149.9, 64.837, -147.711)
     if "India" in place:
         return corridor(26.144, 91.736, 27.084, 93.605)
+    if "Chile" in place or "Ovalle" in place:
+        return corridor(-30.6, -71.2, -30.1, -70.6)
+    if "Italy" in place or "Malfa" in place:
+        return corridor(38.58, 14.85, 38.75, 15.1)
+    if "Alaska" in place and "Nikolski" in place:
+        return corridor(52.94, -168.87, 53.0, -168.2)
 
     hub_a = rng.choice(_LAND_HUBS)
     hub_b = rng.choice(_LAND_HUBS)

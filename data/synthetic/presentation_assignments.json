@@ -1,0 +1,25 @@
+{
+  "description": "10 demo shipments (1–3 per event) for video; event_ids must exist in DynamoDB after live ingest.",
+  "assignments": [
+    {
+      "event_id": "usgs#us7000u5zs",
+      "shipment_ids": ["SHP-1045", "SHP-1046", "SHP-1047"]
+    },
+    {
+      "event_id": "usgs#us7000u611",
+      "shipment_ids": ["SHP-1048", "SHP-1049"]
+    },
+    {
+      "event_id": "usgs#us7000u609",
+      "shipment_ids": ["SHP-1050", "SHP-1051"]
+    },
+    {
+      "event_id": "usgs#us7000u60k",
+      "shipment_ids": ["SHP-1052"]
+    },
+    {
+      "event_id": "usgs#us7000u5wn",
+      "shipment_ids": ["SHP-1053", "SHP-1054"]
+    }
+  ]
+}

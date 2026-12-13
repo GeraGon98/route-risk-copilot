@@ -190,6 +190,15 @@ uv run python scripts/reset_event_resolutions.py
 
 (requires `TABLE_NAME` as in step 3)
 
+**Video demo — spread orders across events (e.g. Mexico Suchiate):** after live ingest (`{"mode":"live"}`), reposition 10 shipments and rematch:
+
+```powershell
+uv run python scripts/apply_presentation_shipments.py
+uv run python scripts/rematch_events.py
+```
+
+Edit `data/synthetic/presentation_assignments.json` to change which `event_id` gets 1–3 `shipment_ids`.
+
 ### Teardown (destroy all AWS resources)
 
 From **repository root**:
