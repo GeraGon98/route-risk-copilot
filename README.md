@@ -22,7 +22,7 @@ Console copy is Spanish; this README is English for judges and GitHub.
 
 ## Architecture
 
-See [`docs/architecture.md`](docs/architecture.md) and the mermaid diagram in the workspace execution plan.
+See [`docs/architecture.md`](docs/architecture.md) (diagram + components).
 
 **AWS (region `us-east-2`):** Amplify Hosting · API Gateway HTTP API · Lambda (API, ingest producer, match consumer) · DynamoDB (single table, TTL) · EventBridge Scheduler · SQS + DLQ · Amazon Bedrock (Nova Micro) · CloudWatch Logs + dashboard.
 
@@ -180,7 +180,7 @@ Republish UI only (no API redeploy): repeat step 5.
 
 **Events** → Minto earthquake → **Resumen IA** → **Ver mapa** → **Resolver** → **Marcar revisada**. Chips: “Datos sintéticos”, “Calculado por regla v1.0”.
 
-Video script: `docs/phase8-delivery.md` (platform copy); timing script in team workspace `curso_aws/Guion-video-route-risk.md`.
+Platform text for submission: `docs/phase8-delivery.md`. Spoken timing script: `curso_aws/Guion-video-route-risk.md` (team workspace, not in this repo clone).
 
 Reset Minto IA suggestions before a demo recording:
 
