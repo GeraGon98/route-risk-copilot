@@ -68,6 +68,7 @@ def apply(*, table_name: str | None, assignments_path: Path, seed: int) -> dict[
             city, region = _city_region_from_place(anchor.get("place"))
             eta_hours = rng.randint(8, 40)
             order = ship.get("order") or _order(rng, int(sid.split("-")[-1]))
+            delivery = _delivery(rng, city, region)
             row = {
                 **ship,
                 "status": rng.choice(["in_transit", "scheduled", "in_transit"]),
@@ -75,8 +76,10 @@ def apply(*, table_name: str | None, assignments_path: Path, seed: int) -> dict[
                 "origin": origin,
                 "destination": destination,
                 "route_points": route_points,
-                "delivery_address": _delivery(rng, city, region),
                 "order": order,
+                "customer_id": delivery["customer_id"],
+                "customer_name": delivery["customer_name"],
+                "delivery_address": delivery["delivery_address"],
             }
             if route_note:
                 row["route_note"] = route_note

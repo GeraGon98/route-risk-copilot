@@ -185,8 +185,18 @@ def _city_region_from_place(place: str | None) -> tuple[str, str]:
         return "Davao", "PH"
     if "Indonesia" in place:
         return "Makassar", "ID"
+    if "Suchiate" in place or "Barra de Suchiate" in place:
+        return "Tapachula", "MX"
     if "Mexico" in place:
         return "Oaxaca", "MX"
+    if "Otsuchi" in place or "Ōtsuchi" in place:
+        return "Ōtsuchi", "JP"
+    if "Ovalle" in place and "Chile" in place:
+        return "Ovalle", "CL"
+    if "Malfa" in place and "Italy" in place:
+        return "Milazzo", "IT"
+    if "Nikolski" in place:
+        return "Unalaska", "AK"
     if "Mozambique" in place:
         return "Pemba", "MZ"
     if "Tonga" in place or "Vanuatu" in place:
