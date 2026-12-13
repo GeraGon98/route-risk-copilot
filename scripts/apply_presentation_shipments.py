@@ -19,7 +19,6 @@ from app.synthetic.generate import (
     _delivery,
     _order,
     _parse_dt,
-    _point,
     _route_for_event_anchor,
 )
 
@@ -30,7 +29,7 @@ def _load_assignments(path: Path) -> list[dict]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     rows = payload.get("assignments")
     if not isinstance(rows, list):
-        raise ValueError("presentation_assignments.json must contain assignments array")
+        raise TypeError("presentation_assignments.json must contain assignments array")
     return rows
 
 
